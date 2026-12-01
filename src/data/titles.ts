@@ -21,3 +21,19 @@ export const TITLE_WORDS: Record<AxisId, [PoleWords, PoleWords]> = {
 export const ALL_ROUNDER = 'The All-Rounder';
 /** Minimum distance from 50% before an axis can name the title. */
 export const TITLE_MIN_LEAN = 10;
+
+/** [left pole, right pole] phrases for the one-line title description. */
+export const POLE_PHRASES: Record<AxisId, [string, string]> = {
+  social: ['happiest playing on your own', 'at your best with other people around'],
+  rivalry: ['in it to team up, not to win', 'driven to beat other players'],
+  narrative: ['here for the gameplay first', 'pulled in by story and characters'],
+  freedom: ['a fan of a clear, focused path', 'drawn to open worlds and freedom'],
+  challenge: ['playing to unwind, not to suffer', 'hungry for a real challenge'],
+  art: ['into lifelike, cinematic visuals', 'drawn to bold, stylized art'],
+  commitment: ['into quick sessions you can drop in and out of', 'ready to sink hundreds of hours in'],
+  pace: ['quick on the trigger', 'a planner who thinks a few moves ahead'],
+  replay: ['happy to finish a game and move on', 'always coming back for one more run'],
+  modding: ['happy with games as their makers intended', 'itching to mod, tweak and build'],
+  setting: ['at home in real-world settings', 'drawn to fantasy and sci-fi worlds'],
+  mood: ['after calm, cozy vibes', 'chasing tension and adrenaline'],
+};
