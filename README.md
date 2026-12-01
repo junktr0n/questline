@@ -23,6 +23,14 @@ IGDB_CLIENT_ID=... IGDB_CLIENT_SECRET=... npm run fetch-games
 
 This pulls the ~5,000 most-rated non-mobile games and scores each on the 12 axes from its IGDB genres, themes, modes and keywords (`scripts/tag-map.ts`). Hand corrections go in `scripts/overrides.json`, keyed by IGDB slug.
 
+## Tuning the matching
+
+`scripts/personas.ts` holds test player types and the games each should get. `npm run eval-personas` takes the quiz as each one and prints where those games rank. After editing `scripts/overrides.json`, run `npm run apply-overrides` to update `public/games.json` without a new IGDB pull.
+
+## Deploying
+
+Every push to `main` runs the tests and deploys to GitHub Pages (`.github/workflows/deploy.yml`).
+
 ## Layout
 
 - `src/data/` axes, quiz statements and result title words
