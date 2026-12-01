@@ -13,6 +13,12 @@ describe('scoreTags', () => {
   it('is case-insensitive', () => {
     expect(scoreTags(['PIXEL ART']).axes.art).toBe(95);
   });
+  it('treats multiplayer as a side mode when a game also has single player', () => {
+    const mixed = scoreTags(['Single player', 'Multiplayer', 'Co-operative']);
+    expect(mixed.axes.social).toBe(40);
+    expect(mixed.confidence.rivalry).toBe(0);
+    expect(scoreTags(['Multiplayer', 'Co-operative']).axes.social).toBeGreaterThan(70);
+  });
 });
 
 describe('toGame', () => {
