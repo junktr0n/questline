@@ -15,6 +15,8 @@ import { scoreTags } from './tag-map';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'games.json');
 const OVERRIDES = join(ROOT, 'scripts', 'overrides.json');
+/** Raw IGDB rows, kept locally (gitignored) so tag-map changes can be re-applied with USE_CACHE=1 and no new pull. */
+const CACHE = join(ROOT, 'scripts', '.cache', 'igdb-raw.json');
 
 const GAME_LIMIT = Number(process.env.GAME_LIMIT ?? 5000);
 const PAGE = 500; // IGDB max per request
@@ -87,24 +89,38 @@ export function toGame(g: IgdbGame): Game | null {
   };
 }
 
-async function main() {
+async function fetchRaw(): Promise<IgdbGame[]> {
+  if (process.env.USE_CACHE && existsSync(CACHE)) {
+    console.log(`Using cached IGDB rows from ${CACHE}`);
+    return JSON.parse(readFileSync(CACHE, 'utf8')) as IgdbGame[];
+  }
   const clientId = process.env.IGDB_CLIENT_ID;
   const secret = process.env.IGDB_CLIENT_SECRET;
   if (!clientId || !secret) throw new Error('Set IGDB_CLIENT_ID and IGDB_CLIENT_SECRET');
   const accessToken = await token(clientId, secret);
 
   const fields = 'name,slug,first_release_date,total_rating_count,genres.name,themes.name,game_modes.name,player_perspectives.name,keywords.name,franchises.name,collections.name,platforms,cover.image_id';
-  const games: Game[] = [];
-  for (let offset = 0; games.length < GAME_LIMIT; offset += PAGE) {
+  const raw: IgdbGame[] = [];
+  let kept = 0;
+  for (let offset = 0; kept < GAME_LIMIT; offset += PAGE) {
     const body = `fields ${fields}; where total_rating_count > 0 & version_parent = null & game_type = (${GAME_TYPES.join(',')}); sort total_rating_count desc; limit ${PAGE}; offset ${offset};`;
     const page = await query(clientId, accessToken, body);
     if (page.length === 0) break;
-    for (const g of page) {
-      const game = toGame(g);
-      if (game && games.length < GAME_LIMIT) games.push(game);
-    }
-    console.log(`fetched ${offset + page.length}, kept ${games.length}`);
+    raw.push(...page);
+    kept += page.filter((g) => toGame(g) !== null).length;
+    console.log(`fetched ${offset + page.length}, keepable ${kept}`);
     await sleep(300); // IGDB allows 4 requests/second
+  }
+  mkdirSync(dirname(CACHE), { recursive: true });
+  writeFileSync(CACHE, JSON.stringify(raw));
+  return raw;
+}
+
+async function main() {
+  const games: Game[] = [];
+  for (const g of await fetchRaw()) {
+    const game = toGame(g);
+    if (game && games.length < GAME_LIMIT) games.push(game);
   }
 
   if (existsSync(OVERRIDES)) {

@@ -9,7 +9,7 @@ type Effects = Partial<Record<AxisId, number>>;
  */
 export const TAG_MAP: Record<string, Effects> = {
   // Game modes
-  'single player': { social: 25 },
+  'single player': { social: 20 },
   multiplayer: { social: 75 },
   'co-operative': { social: 80, rivalry: 20 },
   'split screen': { social: 80, commitment: 35 },
@@ -37,7 +37,7 @@ export const TAG_MAP: Record<string, Effects> = {
   arcade: { pace: 15, commitment: 15, narrative: 15, replay: 70 },
   'visual novel': { narrative: 95, pace: 60, art: 85, challenge: 15 },
   'card & board game': { pace: 85, replay: 75, rivalry: 65 },
-  moba: { social: 90, rivalry: 95, replay: 95, commitment: 80, pace: 45 },
+  moba: { social: 90, rivalry: 95, replay: 95, commitment: 80, pace: 45, narrative: 15 },
   "point-and-click": { narrative: 85, pace: 70, challenge: 35, freedom: 30 },
   indie: { art: 70 },
 
@@ -119,6 +119,80 @@ export const TAG_MAP: Record<string, Effects> = {
   'short': { commitment: 15 },
   'grinding': { commitment: 85, replay: 80 },
   'speedrun': { challenge: 75, replay: 75 },
+
+  // Keywords added after the first full pull (2026-12-01): IGDB's own spellings of common tags
+  'single-player only': { social: 5 },
+  'pixel graphics': { art: 95 },
+  '8-bit': { art: 90 },
+  '16-bit': { art: 90 },
+  cartoony: { art: 85 },
+  stylized: { art: 85 },
+  cute: { art: 85, mood: 20 },
+  abstract: { art: 90 },
+  realism: { art: 15, setting: 15 },
+  'story rich': { narrative: 90 },
+  'dialogue trees': { narrative: 85 },
+  'branching storyline': { narrative: 90, replay: 60 },
+  'moral decisions': { narrative: 85 },
+  'linear gameplay': { freedom: 15 },
+  'side quests': { freedom: 65, commitment: 70 },
+  'fast traveling': { freedom: 70 },
+  metroidvania: { freedom: 50, challenge: 70, commitment: 60 },
+  'precision platforming': { challenge: 90, pace: 10 },
+  'precision platformer': { challenge: 90, pace: 10 },
+  'survival horror': { mood: 95, challenge: 65 },
+  'jump scare moment': { mood: 90 },
+  gore: { mood: 85 },
+  'extreme violence': { mood: 85 },
+  bloody: { mood: 75 },
+  violence: { mood: 75 },
+  brutal: { mood: 85, challenge: 75 },
+  dark: { mood: 80 },
+  'dark fantasy': { mood: 80, setting: 90 },
+  casual: { challenge: 15, commitment: 15, mood: 25 },
+  'free-to-play': { replay: 80 },
+  microtransaction: { replay: 80 },
+  leaderboard: { replay: 70, rivalry: 70 },
+  'high score': { replay: 75, pace: 15 },
+  'team deathmatch': { rivalry: 95, pace: 10, social: 85 },
+  'death match': { rivalry: 95, pace: 10, social: 85 },
+  'player vs player': { rivalry: 85 },
+  '4 player co-op': { social: 85, rivalry: 15 },
+  'split-screen multiplayer': { social: 80 },
+  'multiplayer online battle arena': { rivalry: 95, narrative: 15 },
+  'in-game map editor': { modding: 90 },
+  'user generated content': { modding: 90 },
+  'tactical turn-based combat': { pace: 95 },
+  'turn-based combat': { pace: 90 },
+  'turn-based': { pace: 90 },
+  'real-time combat': { pace: 25 },
+  'run and gun': { pace: 10 },
+  jrpg: { narrative: 85, commitment: 85, art: 85, setting: 90 },
+  'open world survival craft': { freedom: 90, replay: 80, challenge: 65 },
+  'randomly generated maps': { replay: 85 },
+  management: { pace: 85 },
+  micromanagement: { pace: 90, commitment: 75 },
+  'new game plus': { replay: 65 },
+  cyberpunk: { setting: 85 },
+  futuristic: { setting: 80 },
+  aliens: { setting: 85 },
+  dragons: { setting: 90 },
+  'greek mythology': { setting: 85 },
+  'modern military': { setting: 20 },
+  'world war ii - ww2': { setting: 10, mood: 80 },
+  soccer: { setting: 10 },
+  football: { setting: 10 },
+  motorsports: { setting: 15 },
+};
+
+/**
+ * In a game that has a single-player mode, multiplayer tags describe an extra mode, not the core
+ * experience: they pull Social only to the middle and say nothing about Rivalry.
+ */
+const MIXED_MODE: Record<string, Effects> = {
+  multiplayer: { social: 50 },
+  'co-operative': { social: 50 },
+  'split screen': { social: 50, commitment: 35 },
 };
 
 export interface TaggedGame {
@@ -130,8 +204,10 @@ const FULL_CONFIDENCE_TAGS = 2;
 
 export function scoreTags(tags: string[]): { axes: AxisScores; confidence: AxisScores } {
   const values = Object.fromEntries(AXIS_IDS.map((id) => [id, [] as number[]])) as Record<AxisId, number[]>;
-  for (const tag of new Set(tags.map((t) => t.toLowerCase().trim()))) {
-    const effects = TAG_MAP[tag];
+  const unique = new Set(tags.map((t) => t.toLowerCase().trim()));
+  const hasSinglePlayer = unique.has('single player');
+  for (const tag of unique) {
+    const effects = (hasSinglePlayer && MIXED_MODE[tag]) || TAG_MAP[tag];
     if (!effects) continue;
     for (const [axis, value] of Object.entries(effects) as [AxisId, number][]) values[axis].push(value);
   }
