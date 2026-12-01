@@ -1,0 +1,32 @@
+{
+  "name": "questline",
+  "version": "1.0.0",
+  "description": "Game preference quiz",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc",
+    "fetch-games": "tsx scripts/fetch-igdb.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/junktr0n/questline.git"
+  },
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/junktr0n/questline/issues"
+  },
+  "homepage": "https://github.com/junktr0n/questline#readme",
+  "devDependencies": {
+    "@types/node": "^22.10.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  },
+  "private": true,
+  "type": "module"
+}

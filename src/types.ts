@@ -1,0 +1,46 @@
+export type AxisId =
+  | 'social' | 'rivalry' | 'narrative' | 'freedom' | 'challenge' | 'art'
+  | 'commitment' | 'pace' | 'replay' | 'modding' | 'setting' | 'mood';
+
+export interface Axis {
+  id: AxisId;
+  name: string;
+  /** Pole at 0%. */
+  left: string;
+  /** Pole at 100%. */
+  right: string;
+  description: string;
+}
+
+/** Strongly disagree = -2 ... Strongly agree = +2; null = "Not sure" (skipped). */
+export type AnswerValue = -2 | -1 | 0 | 1 | 2 | null;
+
+export interface QuestionEffect {
+  axis: AxisId;
+  /** +1 if agreeing moves toward the right pole, -1 toward the left. */
+  direction: 1 | -1;
+  weight: number;
+}
+
+export interface Question {
+  id: number;
+  text: string;
+  effects: QuestionEffect[];
+}
+
+/** 0-100 toward the right pole of each axis. */
+export type AxisScores = Record<AxisId, number>;
+
+export interface Game {
+  id: number;
+  name: string;
+  slug: string;
+  year: number | null;
+  cover: string | null;
+  genres: string[];
+  series: string | null;
+  ratingCount: number;
+  axes: AxisScores;
+  /** 0-1 per axis: how much tag evidence backs the score. */
+  confidence: AxisScores;
+}
