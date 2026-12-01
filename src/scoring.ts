@@ -67,10 +67,13 @@ export function resultDescription(scores: AxisScores): string {
 
 /** Axes the player feels strongly about count more; this floor keeps neutral axes from vanishing. */
 const MIN_AXIS_WEIGHT = 0.2;
-/** Low-evidence game axes still count a little. */
-const MIN_CONFIDENCE = 0.25;
-/** Popularity only breaks near-ties: at most this many match points. */
-const POPULARITY_BONUS = 1;
+/** Low-evidence game axes count at half weight. */
+const MIN_CONFIDENCE = 0.5;
+/** Well-known games get up to this many match points, so results stay recognizable. */
+const POPULARITY_BONUS = 6;
+/** 2 = root-mean-square gap, so one big mismatch hurts more than several small ones. */
+const GAP_POWER = 2;
+// Tuned against scripts/personas.ts with `npm run eval-personas`.
 
 export interface Match {
   game: Game;
@@ -78,8 +81,20 @@ export interface Match {
   match: number;
 }
 
-export function matchGames(profile: PlayerProfile, games: Game[], maxRatingCount?: number): Match[] {
-  const maxCount = maxRatingCount ?? Math.max(1, ...games.map((g) => g.ratingCount));
+export interface MatchOptions {
+  minAxisWeight?: number;
+  minConfidence?: number;
+  /** 1 = average gap, 2 = root-mean-square gap (punishes big mismatches more). */
+  power?: number;
+  popularityBonus?: number;
+}
+
+export function matchGames(profile: PlayerProfile, games: Game[], opts: MatchOptions = {}): Match[] {
+  const minAxisWeight = opts.minAxisWeight ?? MIN_AXIS_WEIGHT;
+  const minConfidence = opts.minConfidence ?? MIN_CONFIDENCE;
+  const power = opts.power ?? GAP_POWER;
+  const popularityBonus = opts.popularityBonus ?? POPULARITY_BONUS;
+  const maxCount = games.reduce((m, g) => Math.max(m, g.ratingCount), 1);
   const logMax = Math.log1p(maxCount);
 
   return games
@@ -89,14 +104,14 @@ export function matchGames(profile: PlayerProfile, games: Game[], maxRatingCount
       for (const id of AXIS_IDS) {
         if (profile.unanswered.includes(id)) continue;
         const user = profile.scores[id];
-        const strength = Math.max(MIN_AXIS_WEIGHT, Math.abs(user - 50) / 50);
-        const conf = Math.max(MIN_CONFIDENCE, game.confidence[id]);
+        const strength = Math.max(minAxisWeight, Math.abs(user - 50) / 50);
+        const conf = Math.max(minConfidence, game.confidence[id]);
         const w = strength * conf;
-        gapSum += w * Math.abs(user - game.axes[id]);
+        gapSum += w * Math.abs(user - game.axes[id]) ** power;
         weightSum += w;
       }
-      const base = weightSum === 0 ? 50 : 100 - gapSum / weightSum;
-      const popularity = (Math.log1p(game.ratingCount) / logMax) * POPULARITY_BONUS;
+      const base = weightSum === 0 ? 50 : 100 - (gapSum / weightSum) ** (1 / power);
+      const popularity = (Math.log1p(game.ratingCount) / logMax) * popularityBonus;
       return { game, match: Math.min(100, base + popularity) };
     })
     .sort((a, b) => b.match - a.match);

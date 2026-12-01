@@ -8,7 +8,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc",
-    "fetch-games": "tsx scripts/fetch-igdb.ts"
+    "fetch-games": "tsx scripts/fetch-igdb.ts",
+    "apply-overrides": "tsx scripts/apply-overrides.ts",
+    "eval-personas": "tsx scripts/eval-personas.ts"
   },
   "repository": {
     "type": "git",
