@@ -1,5 +1,5 @@
 import { AXIS_IDS, neutralScores } from './data/axes';
-import { ALL_ROUNDER, TITLE_MIN_LEAN, TITLE_WORDS } from './data/titles';
+import { ALL_ROUNDER, POLE_PHRASES, TITLE_MIN_LEAN, TITLE_WORDS } from './data/titles';
 import type { AnswerValue, AxisId, AxisScores, Game, Question } from './types';
 
 export type Answers = Record<number, AnswerValue>;
@@ -9,6 +9,14 @@ export interface PlayerProfile {
   /** Axes where every statement was skipped. */
   unanswered: AxisId[];
 }
+
+function rankedLeans(scores: AxisScores) {
+  return [...AXIS_IDS]
+    .map((id) => ({ id, lean: Math.abs(scores[id] - 50) }))
+    .sort((a, b) => b.lean - a.lean);
+}
+
+const poleIndex = (scores: AxisScores, id: AxisId) => (scores[id] >= 50 ? 1 : 0);
 
 /**
  * score = 50 + 50 * sum(a * d * w) / sum(2 * w), over answered statements on each axis.
@@ -37,16 +45,24 @@ export function scoreAnswers(questions: Question[], answers: Answers): PlayerPro
 
 /** Adjective from the strongest-leaning axis + noun from the second strongest. */
 export function resultTitle(scores: AxisScores): string {
-  const ranked = [...AXIS_IDS]
-    .map((id) => ({ id, lean: Math.abs(scores[id] - 50) }))
-    .sort((a, b) => b.lean - a.lean);
-  const [first, second] = ranked;
+  const [first, second] = rankedLeans(scores);
   if (!first || first.lean < TITLE_MIN_LEAN) return ALL_ROUNDER;
-  const pole = (id: AxisId) => TITLE_WORDS[id][scores[id] >= 50 ? 1 : 0];
+  const pole = (id: AxisId) => TITLE_WORDS[id][poleIndex(scores, id)];
   const adjective = pole(first.id).adjective;
   // The second axis may be near neutral; it still gives the noun.
   const noun = pole(second.id).noun;
   return `The ${adjective} ${noun}`;
+}
+
+/** One-line description to go under the result title. */
+export function resultDescription(scores: AxisScores): string {
+  const [first, second] = rankedLeans(scores);
+  if (!first || first.lean < TITLE_MIN_LEAN) {
+    return "You don't lean hard in any direction, so you can find something to love in almost any game.";
+  }
+  const a = POLE_PHRASES[first.id][poleIndex(scores, first.id)];
+  const b = POLE_PHRASES[second.id][poleIndex(scores, second.id)];
+  return `You're ${a}, and ${b}.`;
 }
 
 /** Axes the player feels strongly about count more; this floor keeps neutral axes from vanishing. */
