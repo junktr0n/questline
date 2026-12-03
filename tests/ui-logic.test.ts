@@ -40,3 +40,19 @@ describe('resultDescription', () => {
     );
   });
 });
+
+describe('home page title banner', () => {
+  it('shows 24 distinct titles built like real results', async () => {
+    const { showcaseTitles, TITLE_WORDS } = await import('../src/data/titles');
+    const titles = showcaseTitles();
+    expect(titles).toHaveLength(24);
+    expect(new Set(titles.map((t) => t.title)).size).toBe(24);
+    for (const t of titles) {
+      const [, adjective, noun] = t.title.match(/^The (\S+) (\S+)$/)!;
+      const adjAxis = Object.entries(TITLE_WORDS).find(([, p]) => p.some((w) => w.adjective === adjective))![0];
+      const nounAxis = Object.entries(TITLE_WORDS).find(([, p]) => p.some((w) => w.noun === noun))![0];
+      expect(adjAxis).toBe(t.axis);
+      expect(nounAxis).not.toBe(adjAxis);
+    }
+  });
+});

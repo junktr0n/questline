@@ -1,6 +1,8 @@
 import './style.css';
 import { AXES } from './data/axes';
 import { SHORT_QUIZ } from './data/questions';
+import { SHOWCASE_GAMES } from './data/showcase';
+import { ALL_ROUNDER, showcaseTitles, type ShowcaseTitle } from './data/titles';
 import { favorites, matchGames, resultDescription, resultTitle, scoreAnswers, type Answers, type PlayerProfile } from './scoring';
 import { decodeScores, encodeScores } from './share';
 import { interleave } from './quizOrder';
@@ -72,26 +74,91 @@ function setTitle(text: string) {
 
 // ---------- Views ----------
 
+/** Hue per axis, used to color the title chips. */
+const AXIS_HUE: Record<AxisId, number> = {
+  social: 200, rivalry: 0, narrative: 280, freedom: 150, challenge: 20, art: 320,
+  commitment: 45, pace: 185, replay: 255, modding: 95, setting: 230, mood: 340,
+};
+
+function titleChip(t: ShowcaseTitle): string {
+  return `<li class="tchip" style="--h:${AXIS_HUE[t.axis]}"><span class="tchip-title">${esc(t.title)}</span><span class="tchip-blurb">${esc(t.blurb)}</span></li>`;
+}
+
+/** One row of the banner; the list is doubled so the loop is seamless, and the copy is hidden from screen readers. */
+function marqueeRow(titles: ShowcaseTitle[], reverse: boolean): string {
+  const chips = titles.map(titleChip).join('');
+  return `
+    <div class="marquee-row${reverse ? ' reverse' : ''}">
+      <ul class="marquee-track">${chips}</ul>
+      <ul class="marquee-track" aria-hidden="true">${chips}</ul>
+    </div>`;
+}
+
 function renderHome() {
   setTitle('');
   setKeys(null);
   const state = loadState();
   const resuming = state.index > 0 && state.index < ORDER.length;
+  const titles = showcaseTitles();
+  const rowA = titles.filter((_, i) => i % 2 === 0);
+  const rowB = [{ title: ALL_ROUNDER, blurb: 'A bit of everything', axis: 'replay' as AxisId }, ...titles.filter((_, i) => i % 2 === 1)];
+  const startLabel = resuming ? 'Continue quiz' : 'Take the quiz';
+
   app.innerHTML = `
     <main class="home">
-      <p class="eyebrow">Questline</p>
-      <h1>Find your kind of game.</h1>
-      <p class="lead">Answer ${ORDER.length} quick statements about how you like to play. You'll get scored on 12 axes, a player title, your favorite genre and series, and the games from a library of 5,000 that fit you best.</p>
-      <div class="actions">
-        <button class="btn primary" data-act="start">${resuming ? 'Continue quiz' : 'Take the quiz'}</button>
-        ${resuming ? '<button class="btn" data-act="restart">Start over</button>' : ''}
-      </div>
-      <p class="fine">About 5 minutes. No sign-up.</p>
-      <ul class="axis-preview">
-        ${AXES.map((a) => `<li><span>${esc(a.left)}</span><span class="vs">vs</span><span>${esc(a.right)}</span></li>`).join('')}
-      </ul>
+      <section class="hero wrap">
+        <p class="eyebrow">Questline</p>
+        <h1>Find your kind of game.</h1>
+        <p class="lead">Answer ${ORDER.length} quick statements about how you like to play. Get a player title, your favorite genre and series, and the games from a library of 5,000 that fit you best.</p>
+        <div class="actions">
+          <button class="btn primary big" data-act="start">${startLabel}</button>
+          ${resuming ? '<button class="btn big" data-act="restart">Start over</button>' : ''}
+        </div>
+        <ul class="stats">
+          <li><strong>${ORDER.length}</strong> statements</li>
+          <li><strong>12</strong> axes</li>
+          <li><strong>5,000</strong> games</li>
+          <li><strong>~5</strong> minutes</li>
+        </ul>
+      </section>
+
+      <section class="titles" aria-labelledby="titles-heading">
+        <h2 id="titles-heading" class="wrap">Which one are you?</h2>
+        <p class="section-lead wrap">Everyone leaves with a player title, built from the two things they care about most.</p>
+        <div class="marquee">
+          ${marqueeRow(rowA, false)}
+          ${marqueeRow(rowB, true)}
+        </div>
+      </section>
+
+      <section class="steps wrap" aria-labelledby="steps-heading">
+        <h2 id="steps-heading">How it works</h2>
+        <ol class="step-list">
+          <li><span class="step-num">1</span><h3>Answer honestly</h3><p>Agree or disagree with ${ORDER.length} statements about story, challenge, pace, mood and more. Skip any you're unsure about.</p></li>
+          <li><span class="step-num">2</span><h3>See your profile</h3><p>Find out where you land on 12 axes of play style, plus your title, favorite genre and favorite series.</p></li>
+          <li><span class="step-num">3</span><h3>Get your games</h3><p>We rank 5,000 games against your profile and show your top 20 matches. Share the link with friends.</p></li>
+        </ol>
+      </section>
+
+      <section class="library wrap" aria-labelledby="library-heading">
+        <h2 id="library-heading">From cozy farms to brutal bosses</h2>
+        <p class="section-lead">Your matches come from 5,000 well-known PC and console games, old and new.</p>
+        <ul class="covers">
+          ${SHOWCASE_GAMES.map((g) => `<li><img src="${esc(g.cover)}" alt="${esc(g.name)}" title="${esc(g.name)}" loading="lazy" width="264" height="352"></li>`).join('')}
+        </ul>
+      </section>
+
+      <section class="cta wrap">
+        <div class="cta-card">
+          <h2>Ready to find your title?</h2>
+          <p>About 5 minutes. No sign-up.</p>
+          <button class="btn primary big" data-act="start">${startLabel}</button>
+        </div>
+      </section>
+
+      <footer class="credits wrap">Game data from <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>.</footer>
     </main>`;
-  app.querySelector('[data-act=start]')!.addEventListener('click', () => go('#/quiz'));
+  app.querySelectorAll('[data-act=start]').forEach((b) => b.addEventListener('click', () => go('#/quiz')));
   app.querySelector('[data-act=restart]')?.addEventListener('click', () => { clearState(); go('#/quiz'); });
 }
 

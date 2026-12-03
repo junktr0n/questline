@@ -37,3 +37,30 @@ export const POLE_PHRASES: Record<AxisId, [string, string]> = {
   setting: ['at home in real-world settings', 'drawn to fantasy and sci-fi worlds'],
   mood: ['after calm, cozy vibes', 'chasing tension and adrenaline'],
 };
+
+export interface ShowcaseTitle {
+  title: string;
+  /** Short line about the pole that gives the adjective. */
+  blurb: string;
+  /** Axis that gives the adjective, used for the chip color. */
+  axis: AxisId;
+}
+
+/**
+ * A spread of real, earnable titles for the home page banner. Every pole's adjective appears once,
+ * paired with a noun from a pole 3.5 axes away, so adjective and noun always come from different axes
+ * (which is how resultTitle builds them).
+ */
+export function showcaseTitles(): ShowcaseTitle[] {
+  const ids = Object.keys(TITLE_WORDS) as AxisId[];
+  const poles = ids.flatMap((axis) => [0, 1].map((pole) => ({ axis, pole })));
+  return poles.map(({ axis, pole }, k) => {
+    const other = poles[(k + 7) % poles.length];
+    const phrase = POLE_PHRASES[axis][pole];
+    return {
+      title: `The ${TITLE_WORDS[axis][pole].adjective} ${TITLE_WORDS[other.axis][other.pole].noun}`,
+      blurb: phrase.charAt(0).toUpperCase() + phrase.slice(1),
+      axis,
+    };
+  });
+}
