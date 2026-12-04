@@ -79,7 +79,7 @@ export function questMap(key: string, pct: number, label: string): string {
         <div class="quest-hills"></div>
         ${LANDMARKS.map((l) => `<span class="landmark${l.at <= pct ? ' reached' : ''}" style="--at:${l.at}">${l.svg}</span>`).join('')}
         <div class="quest-road"><div class="quest-trail" data-pct="${pct}" style="width:${from}%"></div></div>
-        <span class="hero" data-pct="${pct}" style="--at:${from}">${HERO_SVG}</span>
+        <span class="quest-hero" data-pct="${pct}" style="--at:${from}">${HERO_SVG}</span>
       </div>
       <p class="quest-status">${status}</p>
     </div>`;
@@ -87,7 +87,7 @@ export function questMap(key: string, pct: number, label: string): string {
 
 /** After the map is in the page, walk the hero from its last spot to the new one. */
 export function walkHero(root: ParentNode, key: string, pct: number) {
-  const hero = root.querySelector<HTMLElement>('.hero');
+  const hero = root.querySelector<HTMLElement>('.quest-hero');
   const trail = root.querySelector<HTMLElement>('.quest-trail');
   const from = lastPct.get(key);
   lastPct.set(key, pct);

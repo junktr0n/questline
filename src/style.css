@@ -687,7 +687,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outlin
   box-shadow: 0 0 10px rgb(255 212 59 / 0.8);
   transition: width 0.7s ease;
 }
-.hero {
+.quest-hero {
   position: absolute;
   bottom: 13px;
   left: calc(var(--inset) + (100% - 2 * var(--inset)) * var(--at) / 100);
@@ -696,12 +696,12 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outlin
   transition: left 0.7s ease;
   z-index: 2;
 }
-.hero svg { display: block; width: 100%; height: auto; animation: hero-idle 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
-.hero.walking svg { animation: hero-walk 0.22s ease-in-out infinite alternate; }
-.hero.back svg { transform: scaleX(-1); }
+.quest-hero svg { display: block; width: 100%; height: auto; animation: hero-idle 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
+.quest-hero.walking svg { animation: hero-walk 0.22s ease-in-out infinite alternate; }
+.quest-hero.back svg { transform: scaleX(-1); }
 @keyframes hero-idle { 50% { transform: translateY(-2px); } }
 @keyframes hero-walk { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-4px) rotate(4deg); } }
-.hero.back.walking svg { animation-name: hero-walk-back; }
+.quest-hero.back.walking svg { animation-name: hero-walk-back; }
 @keyframes hero-walk-back { from { transform: scaleX(-1) translateY(0) rotate(-4deg); } to { transform: scaleX(-1) translateY(-4px) rotate(4deg); } }
 .quest-status {
   position: absolute;
@@ -1019,7 +1019,7 @@ h2.mini { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.14em;
   .quest-status { position: static; margin: 8px 8px 0; text-align: left; }
   .quest + .counter { margin-top: 4px; }
   .landmark { width: 42px; }
-  .hero { width: 30px; margin-left: -15px; }
+  .quest-hero { width: 30px; margin-left: -15px; }
   .choice { padding: 8px 14px 8px 8px; }
   .choice:hover, .choice.selected { transform: none; }
   .facts { grid-template-columns: minmax(0, 1fr); }
@@ -1038,8 +1038,8 @@ h2.mini { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.14em;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wave-set, .sparkles, .cube, .led, .choice.selected, .hero svg { animation: none !important; }
-  .hero, .quest-trail { transition: none; }
+  .wave-set, .sparkles, .cube, .led, .choice.selected, .quest-hero svg { animation: none !important; }
+  .quest-hero, .quest-trail { transition: none; }
   .theme-toggle .theme-knob { transition: none; }
   .marquee-track { animation: none; }
   .marquee-row { width: auto; overflow-x: auto; padding: 0 16px; }
