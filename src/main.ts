@@ -9,6 +9,7 @@ import { ALL_ROUNDER_ICON, POLE_ICONS, titleIcon } from './data/titleIcons';
 import { funFacts, type FactTraits, type FunFact } from './funFacts';
 import { decodeScores, encodeScores } from './share';
 import { interleave } from './quizOrder';
+import { questMap, walkHero } from './questMap';
 import { TRAIT_IDS } from './data/traits';
 import type { AnswerValue, AxisId, Game } from './types';
 
@@ -227,15 +228,14 @@ function renderQuiz(mode: Mode) {
   if (state.index >= ORDER.length) state.index = ORDER.length - 1;
   const q = ORDER[state.index];
   const current = state.answers[q.id];
-  const pct = Math.round((state.index / ORDER.length) * 100);
+  // Hero position: the start of the road on question 1, the castle on the last question.
+  const mapPct = Math.round((state.index / Math.max(1, ORDER.length - 1)) * 100);
   setTitle(`Question ${state.index + 1}`);
 
   app.innerHTML = `
     <main class="quiz">
       <div class="quiz-panel">
-      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${ORDER.length}" aria-valuenow="${state.index}">
-        <div class="progress-fill" style="width:${pct}%"></div>
-      </div>
+      ${questMap(mode, mapPct, `${state.index} of ${ORDER.length} answered`)}
       <p class="counter">${mode === 'long' ? 'Full quiz · ' : ''}Question ${state.index + 1} of ${ORDER.length}</p>
       <h1 class="statement">${esc(q.text)}</h1>
       <div class="choices">
@@ -252,6 +252,8 @@ function renderQuiz(mode: Mode) {
       </div>
       <p class="key-hint">Tip: press 1 to 6 on your keyboard to answer.</p>
     </main>`;
+
+  walkHero(app, mode, mapPct);
 
   const answer = (value: AnswerValue) => {
     state.answers[q.id] = value;
