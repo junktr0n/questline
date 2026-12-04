@@ -1,7 +1,7 @@
 import './style.css';
 import { AXES } from './data/axes';
 import { LONG_QUIZ, SHORT_QUIZ } from './data/questions';
-import { SHOWCASE_GAMES } from './data/showcase';
+import { FALLBACK_SHOWCASE, SHOWCASE_COUNT, pickShowcase, type ShowcaseGame } from './data/showcase';
 import { ALL_ROUNDER, showcaseTitles, type ShowcaseTitle } from './data/titles';
 import { favorites, leanStrength, matchGames, resultDescription, resultTitle, scoreAnswers, strongestAxes, type Answers, type Match, type PlayerProfile } from './scoring';
 import { axisIcon } from './data/axisIcons';
@@ -179,8 +179,8 @@ function renderHome() {
       <section class="library wrap" aria-labelledby="library-heading">
         <h2 id="library-heading">From cozy farms to brutal bosses</h2>
         <p class="section-lead">Your matches come from 5,000 well-known PC and console games, old and new.</p>
-        <ul class="covers">
-          ${SHOWCASE_GAMES.map((g) => `<li><img src="${esc(g.cover)}" alt="${esc(g.name)}" title="${esc(g.name)}" loading="lazy" width="264" height="352"></li>`).join('')}
+        <ul class="covers" id="showcase" aria-busy="true">
+          ${'<li><span class="cover-slot"></span></li>'.repeat(SHOWCASE_COUNT)}
         </ul>
       </section>
 
@@ -201,6 +201,17 @@ function renderHome() {
     b.addEventListener('click', () => go(QUIZZES[b.dataset.start as Mode].route)));
   app.querySelectorAll<HTMLElement>('[data-restart]').forEach((b) =>
     b.addEventListener('click', () => { const m = b.dataset.restart as Mode; clearState(m); go(QUIZZES[m].route); }));
+  fillShowcase(app.querySelector<HTMLUListElement>('#showcase')!);
+}
+
+/** Fills the home page covers with a fresh random pick from the full library on every visit. */
+function fillShowcase(list: HTMLUListElement) {
+  const show = (games: ShowcaseGame[]) => {
+    if (!list.isConnected) return; // user already left the home page
+    list.innerHTML = games.map((g) => `<li><img src="${esc(g.cover)}" alt="${esc(g.name)}" title="${esc(g.name)}" loading="lazy" width="264" height="352"></li>`).join('');
+    list.removeAttribute('aria-busy');
+  };
+  loadGames().then((games) => show(pickShowcase(games)), () => show(FALLBACK_SHOWCASE));
 }
 
 function renderQuiz(mode: Mode) {
