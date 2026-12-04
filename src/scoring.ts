@@ -19,7 +19,7 @@ function rankedLeans(scores: AxisScores) {
     .sort((a, b) => b.lean - a.lean);
 }
 
-const poleIndex = (scores: AxisScores, id: AxisId) => (scores[id] >= 50 ? 1 : 0);
+const poleIndex = (scores: AxisScores, id: AxisId): 0 | 1 => (scores[id] >= 50 ? 1 : 0);
 
 /**
  * score = 50 + 50 * sum(a * d * w) / sum(2 * w), over answered statements on each axis.
@@ -64,15 +64,25 @@ export function scoreTraits(questions: Question[], answers: Answers): TraitScore
   return out;
 }
 
+export interface TitleWord { word: string; axis: AxisId; pole: 0 | 1 }
+
+/** The two words of the title and the axis pole each came from, or null for the All-Rounder. */
+export function titleParts(scores: AxisScores): { adjective: TitleWord; noun: TitleWord } | null {
+  const [first, second] = rankedLeans(scores);
+  if (!first || first.lean < TITLE_MIN_LEAN) return null;
+  const a = poleIndex(scores, first.id);
+  // The second axis may be near neutral; it still gives the noun.
+  const n = poleIndex(scores, second.id);
+  return {
+    adjective: { word: TITLE_WORDS[first.id][a].adjective, axis: first.id, pole: a },
+    noun: { word: TITLE_WORDS[second.id][n].noun, axis: second.id, pole: n },
+  };
+}
+
 /** Adjective from the strongest-leaning axis + noun from the second strongest. */
 export function resultTitle(scores: AxisScores): string {
-  const [first, second] = rankedLeans(scores);
-  if (!first || first.lean < TITLE_MIN_LEAN) return ALL_ROUNDER;
-  const pole = (id: AxisId) => TITLE_WORDS[id][poleIndex(scores, id)];
-  const adjective = pole(first.id).adjective;
-  // The second axis may be near neutral; it still gives the noun.
-  const noun = pole(second.id).noun;
-  return `The ${adjective} ${noun}`;
+  const parts = titleParts(scores);
+  return parts ? `The ${parts.adjective.word} ${parts.noun.word}` : ALL_ROUNDER;
 }
 
 /** One-line description to go under the result title. */
