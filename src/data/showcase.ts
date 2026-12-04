@@ -1,5 +1,24 @@
-/** A hand-picked, varied sample of covers from public/games.json for the home page. */
-export const SHOWCASE_GAMES: { name: string; cover: string }[] = [
+/** How many example covers the home page shows. */
+export const SHOWCASE_COUNT = 12;
+
+export interface ShowcaseGame { name: string; cover: string }
+
+/**
+ * Picks `n` distinct games with cover art, uniformly at random (partial Fisher-Yates).
+ * Called on every home page render, so the examples change on each visit.
+ */
+export function pickShowcase(games: { name: string; cover?: string | null }[], n = SHOWCASE_COUNT, rand: () => number = Math.random): ShowcaseGame[] {
+  const pool = games.filter((g): g is ShowcaseGame => typeof g.cover === 'string' && g.cover.length > 0);
+  const count = Math.min(n, pool.length);
+  for (let i = 0; i < count; i++) {
+    const j = i + Math.floor(rand() * (pool.length - i));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count).map(({ name, cover }) => ({ name, cover }));
+}
+
+/** Shown only if games.json can't be loaded, so the section is never empty. */
+export const FALLBACK_SHOWCASE: ShowcaseGame[] = [
   { name: 'Stardew Valley', cover: 'coa93h' },
   { name: 'Elden Ring', cover: 'co4jni' },
   { name: 'Hades', cover: 'cob9kr' },

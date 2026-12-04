@@ -235,7 +235,14 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
   transition: transform 0.2s ease;
 }
-.covers li:nth-child(odd) img { transform: translateY(10px); }
+.cover-slot {
+  display: block;
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.covers li:nth-child(odd) img,
+.covers li:nth-child(odd) .cover-slot { transform: translateY(10px); }
 .covers li:hover img { transform: translateY(-4px) scale(1.03); }
 
 /* Closing call to action */
@@ -427,7 +434,8 @@ h2.mini { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.12em; 
   .hero { padding-top: 8vh; }
   .home section + section { margin-top: 64px; }
   .covers { grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .covers li:nth-child(odd) img { transform: none; }
+  .covers li:nth-child(odd) img,
+  .covers li:nth-child(odd) .cover-slot { transform: none; }
   .tchip { padding: 12px 16px; }
   .tchip-title { font-size: 1rem; }
   .facts { grid-template-columns: minmax(0, 1fr); }

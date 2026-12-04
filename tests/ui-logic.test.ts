@@ -56,3 +56,21 @@ describe('home page title banner', () => {
     }
   });
 });
+
+describe('pickShowcase', () => {
+  it('returns distinct games with covers only', async () => {
+    const { pickShowcase } = await import('../src/data/showcase');
+    const games = Array.from({ length: 50 }, (_, i) => ({ name: `G${i}`, cover: i % 5 === 0 ? null : `c${i}.jpg` }));
+    const picked = pickShowcase(games, 12);
+    expect(picked).toHaveLength(12);
+    expect(new Set(picked.map((g) => g.name)).size).toBe(12);
+    expect(picked.every((g) => g.cover)).toBe(true);
+  });
+  it('gives different picks on different calls', async () => {
+    const { pickShowcase } = await import('../src/data/showcase');
+    const games = Array.from({ length: 5000 }, (_, i) => ({ name: `G${i}`, cover: `c${i}.jpg` }));
+    const a = pickShowcase(games).map((g) => g.name).join();
+    const b = pickShowcase(games).map((g) => g.name).join();
+    expect(a).not.toBe(b);
+  });
+});
