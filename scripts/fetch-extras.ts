@@ -27,7 +27,7 @@ async function main() {
   const platforms = new Map<number, number[]>();
   for (let i = 0; i < games.length; i += 500) {
     const ids = games.slice(i, i + 500).map((g) => g.id);
-    const rows = await query(clientId, accessToken, `fields artworks.image_id,screenshots.image_id,platforms; where id = (${ids.join(',')}); limit 500;`);
+    const rows = await query(clientId, accessToken, `fields artworks.image_id,artworks.width,artworks.height,artworks.alpha_channel,screenshots.image_id,platforms; where id = (${ids.join(',')}); limit 500;`);
     for (const row of rows) {
       art.set(row.id, pickArt(row));
       platforms.set(row.id, (row.platforms ?? []).filter((p) => !MOBILE_PLATFORMS.has(p)));
