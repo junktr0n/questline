@@ -3,8 +3,9 @@ import { AXES } from './data/axes';
 import { LONG_QUIZ, SHORT_QUIZ } from './data/questions';
 import { FALLBACK_SHOWCASE, SHOWCASE_COUNT, pickShowcase, type ShowcaseGame } from './data/showcase';
 import { ALL_ROUNDER, showcaseTitles, type ShowcaseTitle } from './data/titles';
-import { favorites, leanStrength, matchGames, resultDescription, resultTitle, scoreAnswers, strongestAxes, type Answers, type Match, type PlayerProfile } from './scoring';
+import { favorites, leanStrength, matchGames, resultDescription, resultTitle, scoreAnswers, strongestAxes, titleParts, type Answers, type Match, type PlayerProfile } from './scoring';
 import { axisIcon } from './data/axisIcons';
+import { ALL_ROUNDER_ICON, POLE_ICONS, titleIcon } from './data/titleIcons';
 import { funFacts, type FactTraits, type FunFact } from './funFacts';
 import { decodeScores, encodeScores } from './share';
 import { interleave } from './quizOrder';
@@ -100,7 +101,8 @@ const AXIS_HUE: Record<AxisId, number> = {
 };
 
 function titleChip(t: ShowcaseTitle): string {
-  return `<li class="tchip" style="--h:${AXIS_HUE[t.axis]}"><span class="tchip-title">${esc(t.title)}</span><span class="tchip-blurb">${esc(t.blurb)}</span></li>`;
+  const icon = t.pole === undefined ? ALL_ROUNDER_ICON : POLE_ICONS[t.axis][t.pole];
+  return `<li class="tchip" style="--h:${AXIS_HUE[t.axis]}"><span class="tchip-orb">${titleIcon(icon)}</span><span class="tchip-title">${esc(t.title)}</span><span class="tchip-blurb">${esc(t.blurb)}</span></li>`;
 }
 
 /** One row of the banner; the list is doubled so the loop is seamless, and the copy is hidden from screen readers. */
@@ -379,6 +381,17 @@ function factTile(f: FunFact): string {
     </li>`;
 }
 
+/** Icon badges for the two words of the player title (or one for the All-Rounder). */
+function titleEmblems(profile: PlayerProfile): string {
+  const parts = titleParts(profile.scores);
+  const words = parts
+    ? [parts.adjective, parts.noun].map((w) => ({ word: w.word, icon: POLE_ICONS[w.axis][w.pole], hue: AXIS_HUE[w.axis] }))
+    : [{ word: 'All-Rounder', icon: ALL_ROUNDER_ICON, hue: 200 }];
+  return `<ul class="title-emblems">${words.map((w) => `
+    <li class="emblem" style="--h:${w.hue}"><span class="emblem-orb">${titleIcon(w.icon)}</span>${esc(w.word)}</li>`).join('')}
+  </ul>`;
+}
+
 async function renderResults(code: string) {
   setKeys(null);
   const decoded = decodeScores(code);
@@ -402,6 +415,7 @@ async function renderResults(code: string) {
             <div>
               <span class="pill">Player type</span>
               <h1>${esc(title)}</h1>
+              ${titleEmblems(profile)}
             </div>
             <div class="ring" style="--p:${leadPct}" aria-label="${leadPct}% ${esc(leadPole)}">
               <strong>${leadPct}%</strong><span>${esc(leadPole)}</span>

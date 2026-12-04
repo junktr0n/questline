@@ -44,6 +44,8 @@ export interface ShowcaseTitle {
   blurb: string;
   /** Axis that gives the adjective, used for the chip color. */
   axis: AxisId;
+  /** Pole of that axis (0 = left, 1 = right), used for the chip icon. */
+  pole?: 0 | 1;
 }
 
 /**
@@ -61,6 +63,7 @@ export function showcaseTitles(): ShowcaseTitle[] {
       title: `The ${TITLE_WORDS[axis][pole].adjective} ${TITLE_WORDS[other.axis][other.pole].noun}`,
       blurb: phrase.charAt(0).toUpperCase() + phrase.slice(1),
       axis,
+      pole: pole as 0 | 1,
     };
   });
 }
