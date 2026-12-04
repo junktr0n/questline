@@ -64,6 +64,8 @@ describe('matchGames and favorites', () => {
     expect(ranked.at(-1)).toBe('Horror Shooter');
   });
   it('picks favorite genre and series from top matches', () => {
-    expect(favorites(matchGames(profile, games), 2)).toEqual({ genre: 'Simulator', series: 'Farm' });
+    const fav = favorites(matchGames(profile, games), 2);
+    expect({ genre: fav.genre, series: fav.series }).toEqual({ genre: 'Simulator', series: 'Farm' });
+    expect(fav.seriesGames.map((m) => m.game.series)).toEqual(['Farm', 'Farm']);
   });
 });

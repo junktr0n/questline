@@ -37,6 +37,8 @@ export interface Game {
   slug: string;
   year: number | null;
   cover: string | null;
+  /** IGDB image id of a landscape artwork or screenshot. */
+  art?: string | null;
   genres: string[];
   series: string | null;
   ratingCount: number;
