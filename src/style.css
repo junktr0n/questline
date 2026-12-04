@@ -685,24 +685,62 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outlin
   border-radius: 999px;
   background: linear-gradient(180deg, #fff6c9, #ffd43b 55%, #f59f00);
   box-shadow: 0 0 10px rgb(255 212 59 / 0.8);
-  transition: width 0.7s ease;
+  transform-origin: left center;
+}
+/* The hero glides on its own layer: the track spans the road, and the mover slides by a percent of it. */
+.quest-track {
+  position: absolute;
+  left: var(--inset);
+  right: var(--inset);
+  bottom: 13px;
+  height: 0;
+  z-index: 2;
+}
+.quest-hero-pos {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
 }
 .quest-hero {
   position: absolute;
-  bottom: 13px;
-  left: calc(var(--inset) + (100% - 2 * var(--inset)) * var(--at) / 100);
+  left: 0;
+  bottom: 0;
   width: 40px;
   margin-left: -20px;
-  transition: left 0.7s ease;
-  z-index: 2;
 }
-.quest-hero svg { display: block; width: 100%; height: auto; animation: hero-idle 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
-.quest-hero.walking svg { animation: hero-walk 0.22s ease-in-out infinite alternate; }
-.quest-hero.back svg { transform: scaleX(-1); }
-@keyframes hero-idle { 50% { transform: translateY(-2px); } }
-@keyframes hero-walk { from { transform: translateY(0) rotate(-4deg); } to { transform: translateY(-4px) rotate(4deg); } }
-.quest-hero.back.walking svg { animation-name: hero-walk-back; }
-@keyframes hero-walk-back { from { transform: scaleX(-1) translateY(0) rotate(-4deg); } to { transform: scaleX(-1) translateY(-4px) rotate(4deg); } }
+.quest-hero.back { transform: scaleX(-1); }
+.quest-hero svg { display: block; width: 100%; height: auto; overflow: visible; }
+.quest-hero svg g, .qh-cape, .qh-shadow { transform-box: fill-box; }
+
+/* Idle: slow breathing, the cape stirs, the sword arm sways a little. */
+.qh-upper { transform-origin: 50% 100%; animation: qh-breathe 2.8s ease-in-out infinite; transition: transform 0.3s ease; }
+.qh-cape { transform-origin: 80% 0; animation: qh-cape-idle 3.2s ease-in-out infinite; }
+.qh-arm { transform-origin: 20% 80%; animation: qh-arm-idle 2.8s ease-in-out infinite; }
+.qh-leg { transform-origin: 50% 0; transition: transform 0.25s ease; }
+@keyframes qh-breathe { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-0.6px) scaleY(1.015); } }
+@keyframes qh-cape-idle { 0%, 100% { transform: skewX(0deg); } 50% { transform: skewX(4deg); } }
+@keyframes qh-arm-idle { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-4deg); } }
+
+/* Walking: legs swing from the hip in turn, the body bobs twice per stride and leans in,
+   the cape streams back, and the shadow breathes with each step. */
+.quest-hero.walking .qh-leg-front { animation: qh-stride 0.44s ease-in-out infinite; }
+.quest-hero.walking .qh-leg-back { animation: qh-stride 0.44s ease-in-out infinite; animation-delay: -220ms; }
+.quest-hero.walking .qh-upper { animation: qh-bob 0.22s ease-in-out infinite alternate; }
+.quest-hero.walking .qh-cape { animation: qh-cape-walk 0.44s ease-in-out infinite; }
+.quest-hero.walking .qh-arm { animation: qh-arm-walk 0.44s ease-in-out infinite; }
+.quest-hero.walking .qh-shadow { animation: qh-shadow 0.22s ease-in-out infinite alternate; }
+.quest-hero.walking svg { transform: rotate(4deg); }
+.quest-hero svg { transform-origin: 50% 95%; transition: transform 0.35s cubic-bezier(0.3, 0, 0.2, 1); }
+@keyframes qh-stride { 0%, 100% { transform: rotate(-24deg); } 50% { transform: rotate(24deg); } }
+@keyframes qh-bob { from { transform: translateY(0.4px); } to { transform: translateY(-1.8px); } }
+@keyframes qh-cape-walk { 0%, 100% { transform: skewX(14deg) scaleX(1.06); } 50% { transform: skewX(20deg) scaleX(1.12); } }
+@keyframes qh-arm-walk { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(5deg); } }
+@keyframes qh-shadow { from { transform: scaleX(1); opacity: 1; } to { transform: scaleX(0.85); opacity: 0.75; } }
+
+/* Arriving: a small settle as the feet plant. */
+.quest-hero.arrived .qh-upper { animation: qh-settle 0.38s cubic-bezier(0.3, 0, 0.2, 1); }
+@keyframes qh-settle { 0% { transform: translateY(0) scaleY(1); } 40% { transform: translateY(0.8px) scaleY(0.96); } 100% { transform: translateY(0) scaleY(1); } }
+
 .quest-status {
   position: absolute;
   right: 8px;
@@ -1019,7 +1057,7 @@ h2.mini { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.14em;
   .quest-status { position: static; margin: 8px 8px 0; text-align: left; }
   .quest + .counter { margin-top: 4px; }
   .landmark { width: 42px; }
-  .quest-hero { width: 30px; margin-left: -15px; }
+  .quest-hero { width: 32px; margin-left: -16px; }
   .choice { padding: 8px 14px 8px 8px; }
   .choice:hover, .choice.selected { transform: none; }
   .facts { grid-template-columns: minmax(0, 1fr); }
@@ -1038,8 +1076,8 @@ h2.mini { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.14em;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wave-set, .sparkles, .cube, .led, .choice.selected, .quest-hero svg { animation: none !important; }
-  .quest-hero, .quest-trail { transition: none; }
+  .wave-set, .sparkles, .cube, .led, .choice.selected, .quest-hero * { animation: none !important; }
+  .quest-hero svg { transition: none !important; }
   .theme-toggle .theme-knob { transition: none; }
   .marquee-track { animation: none; }
   .marquee-row { width: auto; overflow-x: auto; padding: 0 16px; }
