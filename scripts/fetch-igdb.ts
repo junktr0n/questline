@@ -41,9 +41,11 @@ interface IgdbGame {
   collections?: IgdbNamed[];
   platforms?: number[];
   cover?: { image_id: string };
+  artworks?: { image_id: string }[];
+  screenshots?: { image_id: string }[];
 }
 
-async function token(clientId: string, secret: string): Promise<string> {
+export async function token(clientId: string, secret: string): Promise<string> {
   const url = `https://id.twitch.tv/oauth2/token?client_id=${encodeURIComponent(clientId)}&client_secret=${encodeURIComponent(secret)}&grant_type=client_credentials`;
   const res = await fetch(url, { method: 'POST' });
   if (!res.ok) throw new Error(`Twitch auth failed: ${res.status} ${await res.text()}`);
@@ -52,7 +54,7 @@ async function token(clientId: string, secret: string): Promise<string> {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function query(clientId: string, accessToken: string, body: string): Promise<IgdbGame[]> {
+export async function query(clientId: string, accessToken: string, body: string): Promise<IgdbGame[]> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const res = await fetch('https://api.igdb.com/v4/games', {
       method: 'POST',
@@ -64,6 +66,11 @@ async function query(clientId: string, accessToken: string, body: string): Promi
     return (await res.json()) as IgdbGame[];
   }
   throw new Error('IGDB rate limit: gave up after retries');
+}
+
+/** Landscape image id: first artwork, else first screenshot. */
+export function pickArt(g: Pick<IgdbGame, 'artworks' | 'screenshots'>): string | null {
+  return g.artworks?.[0]?.image_id ?? g.screenshots?.[0]?.image_id ?? null;
 }
 
 export function toGame(g: IgdbGame): Game | null {
@@ -81,6 +88,7 @@ export function toGame(g: IgdbGame): Game | null {
     slug: g.slug,
     year: g.first_release_date ? new Date(g.first_release_date * 1000).getUTCFullYear() : null,
     cover: g.cover ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg` : null,
+    art: pickArt(g),
     genres: names(g.genres),
     series: g.franchises?.[0]?.name ?? g.collections?.[0]?.name ?? null,
     ratingCount: g.total_rating_count ?? 0,
@@ -99,7 +107,7 @@ async function fetchRaw(): Promise<IgdbGame[]> {
   if (!clientId || !secret) throw new Error('Set IGDB_CLIENT_ID and IGDB_CLIENT_SECRET');
   const accessToken = await token(clientId, secret);
 
-  const fields = 'name,slug,first_release_date,total_rating_count,genres.name,themes.name,game_modes.name,player_perspectives.name,keywords.name,franchises.name,collections.name,platforms,cover.image_id';
+  const fields = 'name,slug,first_release_date,total_rating_count,genres.name,themes.name,game_modes.name,player_perspectives.name,keywords.name,franchises.name,collections.name,platforms,cover.image_id,artworks.image_id,screenshots.image_id';
   const raw: IgdbGame[] = [];
   let kept = 0;
   for (let offset = 0; kept < GAME_LIMIT; offset += PAGE) {

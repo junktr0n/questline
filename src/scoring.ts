@@ -120,6 +120,9 @@ export function matchGames(profile: PlayerProfile, games: Game[], opts: MatchOpt
 export interface Favorites {
   genre: string | null;
   series: string | null;
+  /** Top matches in the favorite genre / series, best first. */
+  genreGames: Match[];
+  seriesGames: Match[];
 }
 
 /** Sum match % by genre / series over the top matches; a series needs at least 2 games there. */
@@ -141,11 +144,31 @@ export function favorites(matches: Match[], topN = 50): Favorites {
   const best = <T>(entries: [string, T][], value: (t: T) => number) =>
     entries.sort((a, b) => value(b[1]) - value(a[1]))[0]?.[0] ?? null;
 
+  const genre = best([...genreTotals.entries()], (t) => t);
+  const series = best(
+    [...seriesTotals.entries()].filter(([, s]) => s.count >= 2),
+    (s) => s.total,
+  );
   return {
-    genre: best([...genreTotals.entries()], (t) => t),
-    series: best(
-      [...seriesTotals.entries()].filter(([, s]) => s.count >= 2),
-      (s) => s.total,
-    ),
+    genre,
+    series,
+    genreGames: genre ? top.filter((m) => m.game.genres.includes(genre)) : [],
+    seriesGames: series ? top.filter((m) => m.game.series === series) : [],
   };
+}
+
+/** 12axes-style strength label for a score: how far it leans from the middle. */
+export function leanStrength(score: number): 'Balanced' | 'Leaning' | 'Strong' | 'Very strong' {
+  const pct = Math.max(score, 100 - score);
+  if (pct < 60) return 'Balanced';
+  if (pct < 75) return 'Leaning';
+  if (pct < 90) return 'Strong';
+  return 'Very strong';
+}
+
+/** Axes ordered by how strongly the player leans, strongest first. */
+export function strongestAxes(profile: PlayerProfile): AxisId[] {
+  return rankedLeans(profile.scores)
+    .filter(({ id }) => !profile.unanswered.includes(id))
+    .map(({ id }) => id);
 }

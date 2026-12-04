@@ -3,7 +3,8 @@ import { AXES } from './data/axes';
 import { SHORT_QUIZ } from './data/questions';
 import { SHOWCASE_GAMES } from './data/showcase';
 import { ALL_ROUNDER, showcaseTitles, type ShowcaseTitle } from './data/titles';
-import { favorites, matchGames, resultDescription, resultTitle, scoreAnswers, type Answers, type PlayerProfile } from './scoring';
+import { favorites, leanStrength, matchGames, resultDescription, resultTitle, scoreAnswers, strongestAxes, type Answers, type Match, type PlayerProfile } from './scoring';
+import { axisIcon } from './data/axisIcons';
 import { decodeScores, encodeScores } from './share';
 import { interleave } from './quizOrder';
 import type { AnswerValue, AxisId, Game } from './types';
@@ -232,23 +233,69 @@ function finishQuiz(answers: Answers) {
   go(`#/r/${encodeScores(profile.scores, profile.unanswered)}`);
 }
 
+const IMG = 'https://images.igdb.com/igdb/image/upload';
+const artUrl = (g: Game) => (g.art ? `${IMG}/t_screenshot_big/${g.art}.jpg` : g.cover);
+const pctText = (n: number) => `${Math.round(n)}%`;
+
+/** One axis in the 12axes style: icon, name, strength pill, and a bar that grows from the middle toward the winning pole. */
 function axisRow(id: AxisId, profile: PlayerProfile): string {
   const axis = AXES.find((a) => a.id === id)!;
   const score = profile.scores[id];
   const unanswered = profile.unanswered.includes(id);
-  const rightLean = score >= 50;
-  const pct = Math.round(rightLean ? score : 100 - score);
-  const label = unanswered ? 'Not answered' : `${rightLean ? axis.right : axis.left} ${pct}%`;
+  const right = Math.round(score);
+  const left = 100 - right;
+  const winner = right > 50 ? 'right' : left > 50 ? 'left' : 'none';
+  const strength = leanStrength(score);
+  const pill = unanswered
+    ? 'Not answered'
+    : strength === 'Balanced' ? 'Balanced' : `${strength} · ${winner === 'right' ? axis.right : axis.left}`;
   return `
-    <li class="axis ${unanswered ? 'unanswered' : ''}">
-      <div class="axis-head"><span class="axis-name">${esc(axis.name)}</span><span class="axis-value">${esc(label)}</span></div>
-      <div class="axis-bar" aria-hidden="true">
-        <div class="axis-fill" style="left:${Math.min(score, 50)}%;width:${Math.abs(score - 50)}%"></div>
-        <div class="axis-mid"></div>
-        <div class="axis-dot" style="left:${score}%"></div>
+    <li class="axis ${unanswered ? 'unanswered' : ''}" style="--h:${AXIS_HUE[id]}">
+      <div class="axis-head">
+        <span class="axis-name">${axisIcon(id)}${esc(axis.name)}</span>
+        <span class="pill">${esc(pill)}</span>
       </div>
-      <div class="axis-poles"><span>${esc(axis.left)}</span><span>${esc(axis.right)}</span></div>
+      <div class="axis-row">
+        <span class="axis-pole ${winner === 'left' ? 'win' : ''}">${esc(axis.left)} ${unanswered ? '' : left + '%'}</span>
+        <div class="axis-bar" role="img" aria-label="${esc(`${axis.left} ${left}%, ${axis.right} ${right}%`)}">
+          <div class="axis-fill" style="left:${Math.min(score, 50)}%;width:${Math.abs(score - 50)}%"></div>
+        </div>
+        <span class="axis-pole right ${winner === 'right' ? 'win' : ''}">${unanswered ? '' : right + '% '}${esc(axis.right)}</span>
+      </div>
     </li>`;
+}
+
+function seriesCard(series: string, games: Match[]): string {
+  const best = games.find((m) => m.game.art || m.game.cover) ?? games[0];
+  const img = artUrl(best.game);
+  const names = games.slice(0, 3).map((m) => m.game.name);
+  const more = games.length > 3 ? ` and ${games.length - 3} more` : '';
+  return `
+    <article class="side-card series-card">
+      ${img ? `<div class="series-art"><img src="${esc(img)}" alt="Scene from ${esc(best.game.name)}" width="889" height="500"></div>` : ''}
+      <div class="side-body">
+        <div class="pills"><span class="pill">Favorite series</span><span class="pill solid">${pctText(best.match)} match</span></div>
+        <h3>${esc(series)}</h3>
+        <span class="pill sub">Best fit: ${esc(best.game.name)}${best.game.year ? ` · ${best.game.year}` : ''}</span>
+        <p>${games.length} of your top 50 matches come from this series: ${esc(names.join(', '))}${more}.</p>
+      </div>
+    </article>`;
+}
+
+function genreCard(genre: string, games: Match[]): string {
+  const best = games[0];
+  return `
+    <article class="side-card genre-card">
+      <div class="side-row">
+        ${best?.game.cover ? `<img class="side-cover" src="${esc(best.game.cover)}" alt="${esc(best.game.name)} cover" width="264" height="352">` : ''}
+        <div class="side-body">
+          <div class="pills"><span class="pill">Favorite genre</span><span class="pill solid">${games.length} of top 50</span></div>
+          <h3>${esc(genre)}</h3>
+          ${best ? `<span class="pill sub">Top pick: ${esc(best.game.name)}</span>
+          <p>Your strongest match in this genre is ${esc(best.game.name)} at ${pctText(best.match)}.</p>` : ''}
+        </div>
+      </div>
+    </article>`;
 }
 
 async function renderResults(code: string) {
@@ -258,29 +305,61 @@ async function renderResults(code: string) {
   const profile = decoded as PlayerProfile;
   const title = resultTitle(profile.scores);
   setTitle(title);
+  const ranked = strongestAxes(profile);
+  const lead = ranked[0];
+  const leadAxis = lead ? AXES.find((a) => a.id === lead)! : null;
+  const leadScore = lead ? profile.scores[lead] : 50;
+  const leadPct = Math.round(Math.max(leadScore, 100 - leadScore));
+  const leadPole = leadAxis ? (leadScore >= 50 ? leadAxis.right : leadAxis.left) : 'Balanced';
 
   app.innerHTML = `
     <main class="results">
-      <header class="result-hero">
-        <p class="eyebrow">Your player type</p>
-        <h1>${esc(title)}</h1>
-        <p class="lead">${esc(resultDescription(profile.scores))}</p>
-        <div class="favorites" id="favorites"><div class="fav loading">Finding your genre and series…</div></div>
-        <div class="actions">
-          <button class="btn primary" data-act="share">Share my results</button>
-          <button class="btn" data-act="retake">Retake quiz</button>
+      <p class="eyebrow">Your result</p>
+      <div class="result-grid">
+        <article class="result-card">
+          <header class="result-head">
+            <div>
+              <span class="pill">Player type</span>
+              <h1>${esc(title)}</h1>
+            </div>
+            <div class="ring" style="--p:${leadPct}" aria-label="${leadPct}% ${esc(leadPole)}">
+              <strong>${leadPct}%</strong><span>${esc(leadPole)}</span>
+            </div>
+          </header>
+          <div class="result-body">
+            <p class="result-desc">${esc(resultDescription(profile.scores))}</p>
+            <h2 class="mini">Your defining traits</h2>
+            <ul class="axes compact">${ranked.slice(0, 3).map((id) => axisRow(id, profile)).join('')}</ul>
+            <div class="actions">
+              <button class="btn primary" data-act="share">Share my results</button>
+              <button class="btn" data-act="retake">Retake quiz</button>
+            </div>
+            <p class="share-status" aria-live="polite"></p>
+          </div>
+        </article>
+        <div class="side" id="favorites">
+          <article class="side-card loading">Finding your favorite series…</article>
+          <article class="side-card loading">Finding your favorite genre…</article>
         </div>
-        <p class="share-status" aria-live="polite"></p>
-      </header>
+      </div>
       <section>
-        <h2>Your 12 axes</h2>
-        <ul class="axes">${AXES.map((a) => axisRow(a.id, profile)).join('')}</ul>
+        <h2>All 12 axes</h2>
+        <p class="section-lead">Where you land on every dimension of play, from 0 to 100% toward each side.</p>
+        <ul class="axes grid">${AXES.map((a) => axisRow(a.id, profile)).join('')}</ul>
       </section>
       <section>
         <h2>Your top 20 games</h2>
         <ol class="games" id="games"><li class="loading">Matching you against 5,000 games…</li></ol>
       </section>
-      <footer class="credits">Game data from <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>.</footer>
+      <section class="how">
+        <h2>How your result works</h2>
+        <ol class="how-list">
+          <li><span class="how-num">01</span><h3>Your answers</h3><p>Each statement nudges you toward one side of one or more axes. Skipped statements don't count.</p></li>
+          <li><span class="how-num">02</span><h3>12 axes</h3><p>Your two strongest leans name your player type. The rest shape which games fit you.</p></li>
+          <li><span class="how-num">03</span><h3>5,000 games</h3><p>Every game has its own 12-axis profile. We rank them by how close they sit to yours, then find the genre and series that show up most.</p></li>
+        </ol>
+      </section>
+      <footer class="credits">Game data and images from <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>.</footer>
     </main>`;
 
   app.querySelector('[data-act=retake]')!.addEventListener('click', () => { clearState(); go('#/quiz'); });
@@ -291,9 +370,14 @@ async function renderResults(code: string) {
     if (location.hash !== `#/r/${code}`) return; // navigated away
     const matches = matchGames(profile, games);
     const fav = favorites(matches);
-    app.querySelector('#favorites')!.innerHTML = `
-      <div class="fav"><span class="fav-label">Favorite genre</span><span class="fav-value">${esc(fav.genre ?? 'A bit of everything')}</span></div>
-      <div class="fav"><span class="fav-label">Favorite series</span><span class="fav-value">${esc(fav.series ?? 'No single series stands out')}</span></div>`;
+    app.querySelector('#favorites')!.innerHTML = [
+      fav.series
+        ? seriesCard(fav.series, fav.seriesGames)
+        : '<article class="side-card"><div class="side-body"><div class="pills"><span class="pill">Favorite series</span></div><h3>No single series stands out</h3><p>Your top matches are spread across many different series.</p></div></article>',
+      fav.genre
+        ? genreCard(fav.genre, fav.genreGames)
+        : '<article class="side-card"><div class="side-body"><div class="pills"><span class="pill">Favorite genre</span></div><h3>A bit of everything</h3></div></article>',
+    ].join('');
     app.querySelector('#games')!.innerHTML = matches.slice(0, 20).map(({ game, match }, i) => `
       <li class="game">
         <span class="rank">${i + 1}</span>
