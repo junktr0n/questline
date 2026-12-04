@@ -5,6 +5,7 @@ import { SHOWCASE_GAMES } from './data/showcase';
 import { ALL_ROUNDER, showcaseTitles, type ShowcaseTitle } from './data/titles';
 import { favorites, leanStrength, matchGames, resultDescription, resultTitle, scoreAnswers, strongestAxes, type Answers, type Match, type PlayerProfile } from './scoring';
 import { axisIcon } from './data/axisIcons';
+import { funFacts, type FactTraits, type FunFact } from './funFacts';
 import { decodeScores, encodeScores } from './share';
 import { interleave } from './quizOrder';
 import type { AnswerValue, AxisId, Game } from './types';
@@ -298,6 +299,25 @@ function genreCard(genre: string, games: Match[]): string {
     </article>`;
 }
 
+const FACT_ICONS: Record<FunFact['id'], string> = {
+  platform: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  console: '<path d="M7 8h10a4 4 0 0 1 4 4v1.5a3.5 3.5 0 0 1-6.2 2.2L14 15h-4l-.8.7A3.5 3.5 0 0 1 3 13.5V12a4 4 0 0 1 4-4z"/><path d="M7.5 11v3M6 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="17.5" cy="13.2" r=".6"/>',
+  generation: '<path d="M12 3l9 4.5-9 4.5-9-4.5z"/><path d="M3 12l9 4.5 9-4.5"/><path d="M3 16.5L12 21l9-4.5"/>',
+  input: '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 3v6"/>',
+  era: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  gem: '<path d="M6 4h12l3 5-9 11L3 9z"/><path d="M3 9h18M9.5 4L12 20M14.5 4L12 20"/>',
+};
+
+function factTile(f: FunFact): string {
+  return `
+    <li class="fact">
+      <svg class="fact-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FACT_ICONS[f.id]}</svg>
+      <span class="fact-label">${esc(f.label)}</span>
+      <span class="fact-value">${esc(f.value)}</span>
+      <span class="fact-detail">${esc(f.detail)}</span>
+    </li>`;
+}
+
 async function renderResults(code: string) {
   setKeys(null);
   const decoded = decodeScores(code);
@@ -342,6 +362,11 @@ async function renderResults(code: string) {
           <article class="side-card loading">Finding your favorite genre…</article>
         </div>
       </div>
+      <section id="facts-section">
+        <h2>Fun facts</h2>
+        <p class="section-lead">What your top 50 matches say about how you play.</p>
+        <ul class="facts" id="facts"><li class="fact loading">Digging through your matches…</li></ul>
+      </section>
       <section>
         <h2>All 12 axes</h2>
         <p class="section-lead">Where you land on every dimension of play, from 0 to 100% toward each side.</p>
@@ -378,6 +403,9 @@ async function renderResults(code: string) {
         ? genreCard(fav.genre, fav.genreGames)
         : '<article class="side-card"><div class="side-body"><div class="pills"><span class="pill">Favorite genre</span></div><h3>A bit of everything</h3></div></article>',
     ].join('');
+    const facts = funFacts(matches, (profile as PlayerProfile & { traits?: FactTraits }).traits ?? {});
+    if (facts.length) app.querySelector('#facts')!.innerHTML = facts.map(factTile).join('');
+    else app.querySelector('#facts-section')!.remove();
     app.querySelector('#games')!.innerHTML = matches.slice(0, 20).map(({ game, match }, i) => `
       <li class="game">
         <span class="rank">${i + 1}</span>
@@ -393,6 +421,7 @@ async function renderResults(code: string) {
   } catch {
     app.querySelector('#games')!.innerHTML = '<li class="loading">Could not load the game list. Check your connection and reload.</li>';
     app.querySelector('#favorites')!.innerHTML = '';
+    app.querySelector('#facts-section')?.remove();
   }
 }
 

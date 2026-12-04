@@ -40,9 +40,20 @@ export interface Game {
   /** IGDB image id of a landscape artwork or screenshot. */
   art?: string | null;
   genres: string[];
+  /** IGDB platform ids (see src/data/platforms.json). */
+  platforms?: number[];
   series: string | null;
   ratingCount: number;
   axes: AxisScores;
   /** 0-1 per axis: how much tag evidence backs the score. */
   confidence: AxisScores;
+}
+
+export interface PlatformInfo {
+  name: string;
+  short: string;
+  /** Console generation, for consoles and handhelds. */
+  generation: number | null;
+  /** IGDB platform type: 1 console, 4 operating system, 5 portable console, 6 computer... */
+  type: number | null;
 }

@@ -379,6 +379,14 @@ h2.mini { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.12em; 
 .axis-fill { position: absolute; top: 0; bottom: 0; background: var(--accent); border-radius: 999px; }
 .axis.unanswered .axis-fill { display: none; }
 
+.facts { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.fact { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fact.loading { color: var(--muted); grid-column: 1 / -1; }
+.fact-icon { width: 26px; height: 26px; color: var(--accent); margin-bottom: 8px; }
+.fact-label { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.fact-value { font-size: 1.3rem; font-weight: 800; line-height: 1.2; color: var(--accent-strong); overflow-wrap: anywhere; }
+.fact-detail { font-size: 0.9rem; color: var(--muted); margin-top: 4px; }
+
 .how-list { list-style: none; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .how-list li { border-top: 1px solid var(--border); padding-top: 16px; }
 .how-num { font-weight: 800; color: var(--accent); font-size: 0.9rem; letter-spacing: 0.06em; }
@@ -389,6 +397,7 @@ h2.mini { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.12em; 
   .result-grid { grid-template-columns: minmax(0, 1fr); }
   .axes.grid { grid-template-columns: minmax(0, 1fr); }
   .how-list { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .games { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
@@ -421,6 +430,7 @@ h2.mini { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.12em; 
   .covers li:nth-child(odd) img { transform: none; }
   .tchip { padding: 12px 16px; }
   .tchip-title { font-size: 1rem; }
+  .facts { grid-template-columns: minmax(0, 1fr); }
   .result-head { padding: 22px 18px 20px; }
   .result-body { padding: 20px 18px 22px; }
   .ring { width: 84px; height: 84px; }
