@@ -126,6 +126,10 @@ function renderHome() {
     const resuming = isResuming(mode);
     return `
       <article class="mode-card${mode === 'long' ? ' long' : ''}">
+        <div class="mode-screen" aria-hidden="true">
+          <span class="mode-num">${quiz.order.length}</span>
+          <span class="mode-unit">statements</span>
+        </div>
         <div class="mode-head">
           <h3>${name}</h3>
           <span class="mode-meta">${quiz.order.length} statements · ~${quiz.minutes} min</span>
@@ -146,8 +150,8 @@ function renderHome() {
   app.innerHTML = `
     <main class="home">
       <section class="hero wrap">
-        <p class="eyebrow">Questline</p>
-        <h1>Find your kind of game.</h1>
+        <p class="eyebrow"><span class="led" aria-hidden="true"></span>Player profile quiz</p>
+        <h1>Find your <span class="chrome">kind of game.</span></h1>
         <p class="lead">Answer quick statements about how you like to play. Get a player title, your favorite genre and series, and the games from a library of 5,000 that fit you best.</p>
         ${modeCards}
         <ul class="stats">
@@ -170,9 +174,9 @@ function renderHome() {
       <section class="steps wrap" aria-labelledby="steps-heading">
         <h2 id="steps-heading">How it works</h2>
         <ol class="step-list">
-          <li><span class="step-num">1</span><h3>Answer honestly</h3><p>Agree or disagree with ${shortN} or ${longN} statements about story, challenge, pace, mood and more. Skip any you're unsure about.</p></li>
-          <li><span class="step-num">2</span><h3>See your profile</h3><p>Find out where you land on 12 axes of play style, plus your title, favorite genre and favorite series.</p></li>
-          <li><span class="step-num">3</span><h3>Get your games</h3><p>We rank 5,000 games against your profile and show your top 20 matches. Share the link with friends.</p></li>
+          <li><span class="step-num orb o-green">1</span><h3>Answer honestly</h3><p>Agree or disagree with ${shortN} or ${longN} statements about story, challenge, pace, mood and more. Skip any you're unsure about.</p></li>
+          <li><span class="step-num orb o-blue">2</span><h3>See your profile</h3><p>Find out where you land on 12 axes of play style, plus your title, favorite genre and favorite series.</p></li>
+          <li><span class="step-num orb o-amber">3</span><h3>Get your games</h3><p>We rank 5,000 games against your profile and show your top 20 matches. Share the link with friends.</p></li>
         </ol>
       </section>
 
@@ -226,6 +230,7 @@ function renderQuiz(mode: Mode) {
 
   app.innerHTML = `
     <main class="quiz">
+      <div class="quiz-panel">
       <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${ORDER.length}" aria-valuenow="${state.index}">
         <div class="progress-fill" style="width:${pct}%"></div>
       </div>
@@ -234,14 +239,16 @@ function renderQuiz(mode: Mode) {
       <div class="choices">
         ${CHOICES.map((c) => `
           <button class="choice ${current === c.value ? 'selected' : ''}" data-value="${c.value}">
-            <span class="key">${c.key}</span>${esc(c.label)}
+            <span class="key k${c.key}">${c.key}</span><span class="choice-label">${esc(c.label)}</span>
           </button>`).join('')}
-        <button class="choice skip ${current === null ? 'selected' : ''}" data-value="skip"><span class="key">6</span>Not sure</button>
+        <button class="choice skip ${current === null ? 'selected' : ''}" data-value="skip"><span class="key k6">6</span><span class="choice-label">Not sure</span></button>
       </div>
       <div class="quiz-nav">
         <button class="btn ghost" data-act="back" ${state.index === 0 ? 'disabled' : ''}>Back</button>
         <button class="btn ghost" data-act="home">Exit</button>
       </div>
+      </div>
+      <p class="key-hint">Tip: press 1 to 6 on your keyboard to answer.</p>
     </main>`;
 
   const answer = (value: AnswerValue) => {
@@ -388,7 +395,7 @@ async function renderResults(code: string) {
 
   app.innerHTML = `
     <main class="results">
-      <p class="eyebrow">Your result</p>
+      <p class="eyebrow"><span class="led" aria-hidden="true"></span>Your result</p>
       <div class="result-grid">
         <article class="result-card">
           <header class="result-head">
@@ -466,7 +473,7 @@ async function renderResults(code: string) {
     else app.querySelector('#facts-section')!.remove();
     app.querySelector('#games')!.innerHTML = matches.slice(0, 20).map(({ game, match }, i) => `
       <li class="game">
-        <span class="rank">${i + 1}</span>
+        <span class="rank${i < 3 ? ` medal m${i + 1}` : ''}">${i + 1}</span>
         ${game.cover
           ? `<img src="${esc(game.cover)}" alt="" loading="lazy" width="90" height="120">`
           : '<div class="cover-missing" aria-hidden="true"></div>'}
@@ -474,7 +481,7 @@ async function renderResults(code: string) {
           <span class="game-name">${esc(game.name)}</span>
           <span class="game-meta">${[game.year, game.genres.slice(0, 2).join(', ')].filter(Boolean).map((x) => esc(String(x))).join(' · ')}</span>
         </div>
-        <span class="match">${Math.round(match)}%</span>
+        <span class="match">${Math.round(match)}<small>%</small></span>
       </li>`).join('');
   } catch {
     app.querySelector('#games')!.innerHTML = '<li class="loading">Could not load the game list. Check your connection and reload.</li>';
@@ -500,11 +507,50 @@ async function share(title: string) {
   }
 }
 
+// ---------- System clock in the top bar ----------
+
+function tickClock() {
+  const now = new Date();
+  const d = document.getElementById('sys-date');
+  const t = document.getElementById('sys-time');
+  if (d) d.textContent = now.toLocaleDateString(undefined, { day: 'numeric', month: 'numeric' });
+  if (t) t.textContent = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+tickClock();
+setInterval(tickClock, 15_000);
+
+// ---------- Light / dark switch ----------
+
+const THEME_KEY = 'questline.theme';
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+const themeButton = document.getElementById('theme-toggle');
+
+function applyTheme(theme: 'light' | 'dark') {
+  document.documentElement.dataset.theme = theme;
+  themeButton?.setAttribute('aria-pressed', String(theme === 'dark'));
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#071a3d' : '#eaf3fb');
+}
+applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+themeButton?.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try { localStorage.setItem(THEME_KEY, next); } catch { /* storage unavailable */ }
+});
+
+// Follow the device setting until the visitor picks a theme themselves.
+darkQuery.addEventListener('change', (e) => {
+  let saved: string | null = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch { /* storage unavailable */ }
+  if (!saved) applyTheme(e.matches ? 'dark' : 'light');
+});
+
 // ---------- Router ----------
 
 function render() {
   const hash = location.hash || '#/';
   window.scrollTo(0, 0);
+  document.body.dataset.page = hash.startsWith('#/quiz') ? 'quiz' : hash.startsWith('#/r/') ? 'results' : 'home';
   if (hash === '#/quiz') renderQuiz('short');
   else if (hash === '#/quiz/long') renderQuiz('long');
   else if (hash.startsWith('#/r/')) void renderResults(hash.slice(4));
