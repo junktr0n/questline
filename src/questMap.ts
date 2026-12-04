@@ -45,20 +45,30 @@ export const LANDMARKS: Landmark[] = [
   },
 ];
 
-/** The hero: a round little adventurer with a cape and a sword. */
+/**
+ * The hero: a round little adventurer with a cape and a sword. Parts are grouped so CSS can animate
+ * them separately: legs swing from the hip, the upper body bobs, the cape trails behind.
+ */
 export const HERO_SVG = `<svg viewBox="0 0 32 40" aria-hidden="true">
-  <path d="M10 18c-4 6-5 12-3 17l9-3z" fill="#e03131"/>
-  <ellipse cx="16" cy="38" rx="8" ry="1.6" fill="rgb(0 0 0 / .25)"/>
-  <rect x="11" y="31" width="4" height="6" rx="2" fill="#3b2a1a"/><rect x="17" y="31" width="4" height="6" rx="2" fill="#3b2a1a"/>
-  <rect x="9.5" y="17" width="13" height="16" rx="6" fill="#1c7ed6"/>
-  <rect x="9.5" y="25" width="13" height="2.5" fill="#f2c94c"/>
-  <circle cx="16" cy="11" r="7.5" fill="#ffd8b0"/>
-  <path d="M8.3 10.5C8.5 5.5 12 3 16 3s7.5 2.5 7.7 7.5c-2-2-4.6-3-7.7-3s-5.7 1-7.7 3z" fill="#8a4b20"/>
-  <circle cx="13.3" cy="12" r="1.2" fill="#222"/><circle cx="18.7" cy="12" r="1.2" fill="#222"/>
-  <path d="M14 15c1.2.9 2.8.9 4 0" stroke="#a0522d" stroke-width="1.1" fill="none" stroke-linecap="round"/>
-  <rect x="25" y="9" width="2" height="15" rx="1" fill="#dfe7ef" transform="rotate(18 26 24)"/>
-  <rect x="22" y="22" width="7" height="2" rx="1" fill="#b08d57" transform="rotate(18 26 24)"/>
-  <circle cx="23" cy="25" r="2.2" fill="#ffd8b0"/>
+  <ellipse class="qh-shadow" cx="16" cy="38" rx="8" ry="1.6" fill="rgb(0 0 0 / .25)"/>
+  <g class="qh-leg qh-leg-back"><rect x="16" y="30" width="4" height="7.5" rx="2" fill="#2a1d12"/></g>
+  <g class="qh-upper">
+    <path class="qh-cape" d="M11 18c-4 5-5.5 11-3.5 16.5l8.5-3z" fill="#e03131"/>
+    <rect x="9.5" y="17" width="13" height="15" rx="6" fill="#1c7ed6"/>
+    <rect x="9.5" y="24.5" width="13" height="2.5" fill="#f2c94c"/>
+    <g class="qh-head">
+      <circle cx="16" cy="11" r="7.5" fill="#ffd8b0"/>
+      <path d="M8.3 10.5C8.5 5.5 12 3 16 3s7.5 2.5 7.7 7.5c-2-2-4.6-3-7.7-3s-5.7 1-7.7 3z" fill="#8a4b20"/>
+      <circle cx="14" cy="12" r="1.2" fill="#222"/><circle cx="19.4" cy="12" r="1.2" fill="#222"/>
+      <path d="M14.6 15c1.2.9 2.8.9 4 0" stroke="#a0522d" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+    </g>
+    <g class="qh-arm">
+      <rect x="25" y="9" width="2" height="15" rx="1" fill="#dfe7ef" transform="rotate(18 26 24)"/>
+      <rect x="22" y="22" width="7" height="2" rx="1" fill="#b08d57" transform="rotate(18 26 24)"/>
+      <circle cx="23" cy="25" r="2.2" fill="#ffd8b0"/>
+    </g>
+  </g>
+  <g class="qh-leg qh-leg-front"><rect x="11.5" y="30" width="4" height="7.5" rx="2" fill="#3b2a1a"/></g>
 </svg>`;
 
 /** Name of the next landmark ahead of the hero, or null once the castle is reached. */
@@ -66,7 +76,7 @@ export function nextLandmark(pct: number): Landmark | null {
   return LANDMARKS.find((l) => l.at > pct) ?? null;
 }
 
-/** Remembers where the hero stood last time, per quiz, so the next render can walk from there. */
+/** Where the hero was last sent, per quiz, used when the map has to be drawn fresh. */
 const lastPct = new Map<string, number>();
 
 export function questMap(key: string, pct: number, label: string): string {
@@ -74,29 +84,105 @@ export function questMap(key: string, pct: number, label: string): string {
   const next = nextLandmark(pct);
   const status = next ? `Next stop: ${next.name}` : `Arriving at ${LANDMARKS[LANDMARKS.length - 1].name}`;
   return `
-    <div class="quest" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="${label}">
+    <div class="quest" data-key="${key}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="${label}">
       <div class="quest-scene" aria-hidden="true">
         <div class="quest-hills"></div>
         ${LANDMARKS.map((l) => `<span class="landmark${l.at <= pct ? ' reached' : ''}" style="--at:${l.at}">${l.svg}</span>`).join('')}
-        <div class="quest-road"><div class="quest-trail" data-pct="${pct}" style="width:${from}%"></div></div>
-        <span class="quest-hero" data-pct="${pct}" style="--at:${from}">${HERO_SVG}</span>
+        <div class="quest-road"><div class="quest-trail" style="transform:scaleX(${from / 100})"></div></div>
+        <div class="quest-track">
+          <div class="quest-hero-pos" style="transform:translateX(${from}%)"><span class="quest-hero">${HERO_SVG}</span></div>
+        </div>
       </div>
       <p class="quest-status">${status}</p>
     </div>`;
 }
 
-/** After the map is in the page, walk the hero from its last spot to the new one. */
+/**
+ * Keeps the same map element across questions, so the hero never gets redrawn mid-stride: the
+ * freshly rendered map is swapped for the previous one, which takes over its labels and states.
+ */
+export function keepQuestMap(root: ParentNode, previous: Element | null, key: string) {
+  const fresh = root.querySelector('.quest');
+  if (!fresh || !previous || previous.getAttribute('data-key') !== key || previous === fresh) return;
+  for (const attr of ['aria-valuenow', 'aria-label']) previous.setAttribute(attr, fresh.getAttribute(attr) ?? '');
+  const marks = fresh.querySelectorAll('.landmark');
+  previous.querySelectorAll('.landmark').forEach((l, i) => { l.className = marks[i]?.className ?? l.className; });
+  const status = previous.querySelector('.quest-status');
+  if (status) status.textContent = fresh.querySelector('.quest-status')?.textContent ?? '';
+  fresh.replaceWith(previous);
+}
+
+/**
+ * The hero glides on a critically damped spring rather than a fixed-length tween: each new answer only
+ * moves the target, and the hero keeps its current speed, so a quick run of answers flows as one walk.
+ * Speeds are in percent of the road per second.
+ */
+const STIFFNESS = 55;
+const DAMPING = 2 * Math.sqrt(STIFFNESS);
+const MAX_SPEED = 55;
+
+interface Walker { x: number; v: number; target: number; frame: number; last: number; pos: HTMLElement; trail: HTMLElement; hero: HTMLElement }
+const walkers = new Map<string, Walker>();
+
+/** One spring step; exported for tests. */
+export function springStep(x: number, v: number, target: number, dt: number): [number, number] {
+  let nv = v + (STIFFNESS * (target - x) - DAMPING * v) * dt;
+  nv = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, nv));
+  return [x + nv * dt, nv];
+}
+
+function place(w: Walker) {
+  w.pos.style.transform = `translateX(${w.x}%)`;
+  w.trail.style.transform = `scaleX(${Math.max(0, w.x) / 100})`;
+}
+
+function tick(key: string, now: number) {
+  const w = walkers.get(key);
+  if (!w) return;
+  if (!w.pos.isConnected) { walkers.delete(key); return; }
+  const dt = Math.max(0, Math.min(0.05, (now - w.last) / 1000)); // cap so a background tab doesn't leap
+  w.last = now;
+  [w.x, w.v] = springStep(w.x, w.v, w.target, dt);
+  if (Math.abs(w.v) > 1) w.hero.classList.toggle('back', w.v < 0);
+  place(w);
+  // Plant the feet as the glide eases out, rather than shuffling through the last pixel.
+  if (w.hero.classList.contains('walking') && Math.abs(w.target - w.x) < 0.4 && Math.abs(w.v) < 3) {
+    w.hero.classList.remove('walking');
+    w.hero.classList.add('arrived');
+    w.hero.addEventListener('animationend', () => w.hero.classList.remove('arrived'), { once: true });
+  }
+  if (Math.abs(w.target - w.x) < 0.02 && Math.abs(w.v) < 0.2) {
+    w.x = w.target; w.v = 0; place(w);
+    w.frame = 0;
+    return;
+  }
+  w.frame = requestAnimationFrame((t) => tick(key, t));
+}
+
+/** Sends the hero toward the new spot, picking up from wherever (and however fast) it is moving. */
 export function walkHero(root: ParentNode, key: string, pct: number) {
+  const pos = root.querySelector<HTMLElement>('.quest-hero-pos');
   const hero = root.querySelector<HTMLElement>('.quest-hero');
   const trail = root.querySelector<HTMLElement>('.quest-trail');
-  const from = lastPct.get(key);
+  if (!pos || !hero || !trail) return;
   lastPct.set(key, pct);
-  if (!hero || !trail || from === undefined || from === pct) return;
+  let w = walkers.get(key);
+  if (!w || w.pos !== pos) {
+    if (w?.frame) cancelAnimationFrame(w.frame);
+    const start = parseFloat(/translateX\(([-\d.]+)%\)/.exec(pos.style.transform)?.[1] ?? String(pct));
+    w = { x: start, v: 0, target: pct, frame: 0, last: 0, pos, trail, hero };
+    walkers.set(key, w);
+  }
+  w.target = pct;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    w.x = pct; w.v = 0; place(w);
+    return;
+  }
+  if (Math.abs(w.target - w.x) < 0.05 && !w.frame) return;
+  hero.classList.remove('arrived');
   hero.classList.add('walking');
-  if (pct < from) hero.classList.add('back');
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    hero.style.setProperty('--at', String(pct));
-    trail.style.width = `${pct}%`;
-  }));
-  hero.addEventListener('transitionend', () => hero.classList.remove('walking', 'back'), { once: true });
+  if (!w.frame) {
+    w.last = performance.now();
+    w.frame = requestAnimationFrame((t) => tick(key, t));
+  }
 }

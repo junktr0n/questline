@@ -9,7 +9,7 @@ import { ALL_ROUNDER_ICON, POLE_ICONS, titleIcon } from './data/titleIcons';
 import { funFacts, type FactTraits, type FunFact } from './funFacts';
 import { decodeScores, encodeScores } from './share';
 import { interleave } from './quizOrder';
-import { questMap, walkHero } from './questMap';
+import { keepQuestMap, questMap, walkHero } from './questMap';
 import { TRAIT_IDS } from './data/traits';
 import type { AnswerValue, AxisId, Game } from './types';
 
@@ -232,6 +232,7 @@ function renderQuiz(mode: Mode) {
   const mapPct = Math.round((state.index / Math.max(1, ORDER.length - 1)) * 100);
   setTitle(`Question ${state.index + 1}`);
 
+  const previousMap = app.querySelector('.quest');
   app.innerHTML = `
     <main class="quiz">
       <div class="quiz-panel">
@@ -253,6 +254,7 @@ function renderQuiz(mode: Mode) {
       <p class="key-hint">Tip: press 1 to 6 on your keyboard to answer.</p>
     </main>`;
 
+  keepQuestMap(app, previousMap, mode);
   walkHero(app, mode, mapPct);
 
   const answer = (value: AnswerValue) => {
