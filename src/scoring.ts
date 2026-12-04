@@ -1,6 +1,7 @@
 import { AXIS_IDS, neutralScores } from './data/axes';
 import { ALL_ROUNDER, POLE_PHRASES, TITLE_MIN_LEAN, TITLE_WORDS } from './data/titles';
-import type { AnswerValue, AxisId, AxisScores, Game, Question } from './types';
+import { TRAIT_IDS } from './data/traits';
+import type { AnswerValue, AxisId, AxisScores, Game, Question, TraitScores } from './types';
 
 export type Answers = Record<number, AnswerValue>;
 
@@ -8,6 +9,8 @@ export interface PlayerProfile {
   scores: AxisScores;
   /** Axes where every statement was skipped. */
   unanswered: AxisId[];
+  /** Long-quiz side traits, 0-100 toward the right pole. Missing when not asked or all skipped. */
+  traits?: TraitScores;
 }
 
 function rankedLeans(scores: AxisScores) {
@@ -40,7 +43,25 @@ export function scoreAnswers(questions: Question[], answers: Answers): PlayerPro
     if (den[id] === 0) unanswered.push(id);
     else scores[id] = 50 + (50 * num[id]) / den[id];
   }
-  return { scores, unanswered };
+  const traits = scoreTraits(questions, answers);
+  return Object.keys(traits).length ? { scores, unanswered, traits } : { scores, unanswered };
+}
+
+/** Same formula as the axes, for trait statements. Unanswered traits are left out. */
+export function scoreTraits(questions: Question[], answers: Answers): TraitScores {
+  const num: Record<string, number> = {};
+  const den: Record<string, number> = {};
+  for (const question of questions) {
+    const a = answers[question.id];
+    if (a === null || a === undefined) continue;
+    for (const { trait, direction, weight } of question.traits ?? []) {
+      num[trait] = (num[trait] ?? 0) + a * direction * weight;
+      den[trait] = (den[trait] ?? 0) + 2 * weight;
+    }
+  }
+  const out: TraitScores = {};
+  for (const id of TRAIT_IDS) if (den[id]) out[id] = 50 + (50 * num[id]) / den[id];
+  return out;
 }
 
 /** Adjective from the strongest-leaning axis + noun from the second strongest. */

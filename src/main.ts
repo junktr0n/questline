@@ -1,12 +1,13 @@
 import './style.css';
 import { AXES } from './data/axes';
-import { SHORT_QUIZ } from './data/questions';
+import { LONG_QUIZ, SHORT_QUIZ } from './data/questions';
 import { SHOWCASE_GAMES } from './data/showcase';
 import { ALL_ROUNDER, showcaseTitles, type ShowcaseTitle } from './data/titles';
 import { favorites, leanStrength, matchGames, resultDescription, resultTitle, scoreAnswers, strongestAxes, type Answers, type Match, type PlayerProfile } from './scoring';
 import { axisIcon } from './data/axisIcons';
 import { decodeScores, encodeScores } from './share';
 import { interleave } from './quizOrder';
+import { TRAIT_IDS } from './data/traits';
 import type { AnswerValue, AxisId, Game } from './types';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -25,24 +26,40 @@ function loadGames(): Promise<Game[]> {
 
 // ---------- Quiz state ----------
 
-const ORDER = interleave(SHORT_QUIZ);
-const STORAGE_KEY = 'questline.short.v1';
+type Mode = 'short' | 'long';
+
+interface QuizDef {
+  questions: typeof SHORT_QUIZ;
+  order: typeof SHORT_QUIZ;
+  storageKey: string;
+  route: string;
+  minutes: number;
+}
+
+const QUIZZES: Record<Mode, QuizDef> = {
+  short: { questions: SHORT_QUIZ, order: interleave(SHORT_QUIZ), storageKey: 'questline.short.v1', route: '#/quiz', minutes: 5 },
+  long: { questions: LONG_QUIZ, order: interleave(LONG_QUIZ), storageKey: 'questline.long.v1', route: '#/quiz/long', minutes: 15 },
+};
 
 interface QuizState { index: number; answers: Answers }
 
-function loadState(): QuizState {
+function loadState(mode: Mode): QuizState {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = sessionStorage.getItem(QUIZZES[mode].storageKey);
     if (raw) return JSON.parse(raw) as QuizState;
   } catch { /* storage unavailable */ }
   return { index: 0, answers: {} };
 }
-function saveState(state: QuizState) {
-  try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* ignore */ }
+function saveState(mode: Mode, state: QuizState) {
+  try { sessionStorage.setItem(QUIZZES[mode].storageKey, JSON.stringify(state)); } catch { /* ignore */ }
 }
-function clearState() {
-  try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+function clearState(mode: Mode) {
+  try { sessionStorage.removeItem(QUIZZES[mode].storageKey); } catch { /* ignore */ }
 }
+const isResuming = (mode: Mode) => {
+  const { index } = loadState(mode);
+  return index > 0 && index < QUIZZES[mode].order.length;
+};
 
 const CHOICES: { value: AnswerValue; label: string; key: string }[] = [
   { value: 2, label: 'Strongly agree', key: '1' },
@@ -98,28 +115,45 @@ function marqueeRow(titles: ShowcaseTitle[], reverse: boolean): string {
 function renderHome() {
   setTitle('');
   setKeys(null);
-  const state = loadState();
-  const resuming = state.index > 0 && state.index < ORDER.length;
+  const shortN = QUIZZES.short.order.length;
+  const longN = QUIZZES.long.order.length;
   const titles = showcaseTitles();
   const rowA = titles.filter((_, i) => i % 2 === 0);
   const rowB = [{ title: ALL_ROUNDER, blurb: 'A bit of everything', axis: 'replay' as AxisId }, ...titles.filter((_, i) => i % 2 === 1)];
-  const startLabel = resuming ? 'Continue quiz' : 'Take the quiz';
+  const modeCard = (mode: Mode, name: string, blurb: string) => {
+    const quiz = QUIZZES[mode];
+    const resuming = isResuming(mode);
+    return `
+      <article class="mode-card${mode === 'long' ? ' long' : ''}">
+        <div class="mode-head">
+          <h3>${name}</h3>
+          <span class="mode-meta">${quiz.order.length} statements · ~${quiz.minutes} min</span>
+        </div>
+        <p>${blurb}</p>
+        <div class="mode-actions">
+          <button class="btn ${mode === 'short' ? 'primary' : ''}" data-start="${mode}">${resuming ? 'Continue' : 'Start'}</button>
+          ${resuming ? `<button class="btn ghost" data-restart="${mode}">Start over</button>` : ''}
+        </div>
+      </article>`;
+  };
+  const modeCards = `
+    <div class="modes">
+      ${modeCard('short', 'Quick quiz', 'The essentials. Enough for your title, your 12 axes and your top games.')}
+      ${modeCard('long', 'Full quiz', 'Sharper matches, plus fun facts like controller vs mouse and keyboard, retro vs modern, and handheld vs big screen.')}
+    </div>`;
 
   app.innerHTML = `
     <main class="home">
       <section class="hero wrap">
         <p class="eyebrow">Questline</p>
         <h1>Find your kind of game.</h1>
-        <p class="lead">Answer ${ORDER.length} quick statements about how you like to play. Get a player title, your favorite genre and series, and the games from a library of 5,000 that fit you best.</p>
-        <div class="actions">
-          <button class="btn primary big" data-act="start">${startLabel}</button>
-          ${resuming ? '<button class="btn big" data-act="restart">Start over</button>' : ''}
-        </div>
+        <p class="lead">Answer quick statements about how you like to play. Get a player title, your favorite genre and series, and the games from a library of 5,000 that fit you best.</p>
+        ${modeCards}
         <ul class="stats">
-          <li><strong>${ORDER.length}</strong> statements</li>
+          <li><strong>${shortN} or ${longN}</strong> statements</li>
           <li><strong>12</strong> axes</li>
           <li><strong>5,000</strong> games</li>
-          <li><strong>~5</strong> minutes</li>
+          <li><strong>5 to 15</strong> minutes</li>
         </ul>
       </section>
 
@@ -135,7 +169,7 @@ function renderHome() {
       <section class="steps wrap" aria-labelledby="steps-heading">
         <h2 id="steps-heading">How it works</h2>
         <ol class="step-list">
-          <li><span class="step-num">1</span><h3>Answer honestly</h3><p>Agree or disagree with ${ORDER.length} statements about story, challenge, pace, mood and more. Skip any you're unsure about.</p></li>
+          <li><span class="step-num">1</span><h3>Answer honestly</h3><p>Agree or disagree with ${shortN} or ${longN} statements about story, challenge, pace, mood and more. Skip any you're unsure about.</p></li>
           <li><span class="step-num">2</span><h3>See your profile</h3><p>Find out where you land on 12 axes of play style, plus your title, favorite genre and favorite series.</p></li>
           <li><span class="step-num">3</span><h3>Get your games</h3><p>We rank 5,000 games against your profile and show your top 20 matches. Share the link with friends.</p></li>
         </ol>
@@ -152,20 +186,26 @@ function renderHome() {
       <section class="cta wrap">
         <div class="cta-card">
           <h2>Ready to find your title?</h2>
-          <p>About 5 minutes. No sign-up.</p>
-          <button class="btn primary big" data-act="start">${startLabel}</button>
+          <p>The quick quiz takes about 5 minutes. No sign-up.</p>
+          <div class="actions">
+            <button class="btn primary big" data-start="short">${isResuming('short') ? 'Continue quick quiz' : 'Take the quick quiz'}</button>
+            <button class="btn big" data-start="long">${isResuming('long') ? 'Continue full quiz' : `Full quiz (${longN})`}</button>
+          </div>
         </div>
       </section>
 
       <footer class="credits wrap">Game data from <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>.</footer>
     </main>`;
-  app.querySelectorAll('[data-act=start]').forEach((b) => b.addEventListener('click', () => go('#/quiz')));
-  app.querySelector('[data-act=restart]')?.addEventListener('click', () => { clearState(); go('#/quiz'); });
+  app.querySelectorAll<HTMLElement>('[data-start]').forEach((b) =>
+    b.addEventListener('click', () => go(QUIZZES[b.dataset.start as Mode].route)));
+  app.querySelectorAll<HTMLElement>('[data-restart]').forEach((b) =>
+    b.addEventListener('click', () => { const m = b.dataset.restart as Mode; clearState(m); go(QUIZZES[m].route); }));
 }
 
-function renderQuiz() {
+function renderQuiz(mode: Mode) {
   loadGames().catch(() => {}); // warm the cache
-  const state = loadState();
+  const ORDER = QUIZZES[mode].order;
+  const state = loadState(mode);
   if (state.index >= ORDER.length) state.index = ORDER.length - 1;
   const q = ORDER[state.index];
   const current = state.answers[q.id];
@@ -177,7 +217,7 @@ function renderQuiz() {
       <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${ORDER.length}" aria-valuenow="${state.index}">
         <div class="progress-fill" style="width:${pct}%"></div>
       </div>
-      <p class="counter">Question ${state.index + 1} of ${ORDER.length}</p>
+      <p class="counter">${mode === 'long' ? 'Full quiz · ' : ''}Question ${state.index + 1} of ${ORDER.length}</p>
       <h1 class="statement">${esc(q.text)}</h1>
       <div class="choices">
         ${CHOICES.map((c) => `
@@ -195,9 +235,9 @@ function renderQuiz() {
   const answer = (value: AnswerValue) => {
     state.answers[q.id] = value;
     state.index += 1;
-    saveState(state);
-    if (state.index >= ORDER.length) finishQuiz(state.answers);
-    else renderQuiz();
+    saveState(mode, state);
+    if (state.index >= ORDER.length) finishQuiz(mode, state.answers);
+    else renderQuiz(mode);
   };
 
   app.querySelectorAll<HTMLButtonElement>('.choice').forEach((btn) =>
@@ -208,8 +248,8 @@ function renderQuiz() {
   );
   app.querySelector('[data-act=back]')!.addEventListener('click', () => {
     state.index = Math.max(0, state.index - 1);
-    saveState(state);
-    renderQuiz();
+    saveState(mode, state);
+    renderQuiz(mode);
   });
   app.querySelector('[data-act=home]')!.addEventListener('click', () => go('#/'));
 
@@ -220,17 +260,20 @@ function renderQuiz() {
     else if (e.key === '6') answer(null);
     else if (e.key === 'Backspace' && state.index > 0) {
       state.index -= 1;
-      saveState(state);
-      renderQuiz();
+      saveState(mode, state);
+      renderQuiz(mode);
     }
   });
   app.querySelector<HTMLElement>('.statement')?.focus();
 }
 
-function finishQuiz(answers: Answers) {
-  const profile = scoreAnswers(SHORT_QUIZ, answers);
-  clearState();
-  go(`#/r/${encodeScores(profile.scores, profile.unanswered)}`);
+function finishQuiz(mode: Mode, answers: Answers) {
+  const profile = scoreAnswers(QUIZZES[mode].questions, answers);
+  clearState(mode);
+  // The long quiz always carries the trait part, even if every trait was skipped, so its links are recognizable.
+  const traits = mode === 'long' ? { ...profile.traits } : undefined;
+  const code = encodeScores(profile.scores, profile.unanswered, traits);
+  go(`#/r/${mode === 'long' && !code.includes('-') ? `${code}-${'zz'.repeat(TRAIT_IDS.length)}` : code}`);
 }
 
 const IMG = 'https://images.igdb.com/igdb/image/upload';
@@ -362,7 +405,11 @@ async function renderResults(code: string) {
       <footer class="credits">Game data and images from <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>.</footer>
     </main>`;
 
-  app.querySelector('[data-act=retake]')!.addEventListener('click', () => { clearState(); go('#/quiz'); });
+  app.querySelector('[data-act=retake]')!.addEventListener('click', () => {
+    const mode: Mode = profile.traits ? 'long' : 'short'; // long-quiz links carry a trait part
+    clearState(mode);
+    go(QUIZZES[mode].route);
+  });
   app.querySelector('[data-act=share]')!.addEventListener('click', () => share(title));
 
   try {
@@ -418,7 +465,8 @@ async function share(title: string) {
 function render() {
   const hash = location.hash || '#/';
   window.scrollTo(0, 0);
-  if (hash === '#/quiz') renderQuiz();
+  if (hash === '#/quiz') renderQuiz('short');
+  else if (hash === '#/quiz/long') renderQuiz('long');
   else if (hash.startsWith('#/r/')) void renderResults(hash.slice(4));
   else renderHome();
 }

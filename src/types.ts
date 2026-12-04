@@ -22,11 +22,35 @@ export interface QuestionEffect {
   weight: number;
 }
 
+/** Side traits only the long quiz asks about. They feed results fun facts, not game matching. */
+export type TraitId = 'input' | 'era' | 'portable';
+
+export interface Trait {
+  id: TraitId;
+  name: string;
+  /** Pole at 0%. */
+  left: string;
+  /** Pole at 100%. */
+  right: string;
+}
+
+export interface TraitEffect {
+  trait: TraitId;
+  /** +1 if agreeing moves toward the right pole, -1 toward the left. */
+  direction: 1 | -1;
+  weight: number;
+}
+
 export interface Question {
   id: number;
   text: string;
+  /** Axis effects. Empty for a trait-only statement. */
   effects: QuestionEffect[];
+  traits?: TraitEffect[];
 }
+
+/** 0-100 toward the right pole of each trait; a missing key means unanswered. */
+export type TraitScores = Partial<Record<TraitId, number>>;
 
 /** 0-100 toward the right pole of each axis. */
 export type AxisScores = Record<AxisId, number>;
