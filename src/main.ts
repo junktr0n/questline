@@ -519,6 +519,32 @@ function tickClock() {
 tickClock();
 setInterval(tickClock, 15_000);
 
+// ---------- Light / dark switch ----------
+
+const THEME_KEY = 'questline.theme';
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+const themeButton = document.getElementById('theme-toggle');
+
+function applyTheme(theme: 'light' | 'dark') {
+  document.documentElement.dataset.theme = theme;
+  themeButton?.setAttribute('aria-pressed', String(theme === 'dark'));
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#071a3d' : '#eaf3fb');
+}
+applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+themeButton?.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try { localStorage.setItem(THEME_KEY, next); } catch { /* storage unavailable */ }
+});
+
+// Follow the device setting until the visitor picks a theme themselves.
+darkQuery.addEventListener('change', (e) => {
+  let saved: string | null = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch { /* storage unavailable */ }
+  if (!saved) applyTheme(e.matches ? 'dark' : 'light');
+});
+
 // ---------- Router ----------
 
 function render() {
