@@ -26,6 +26,8 @@ export const MOBILE_PLATFORMS = new Set([34 /* Android */, 39 /* iOS */, 55 /* L
 const GAME_TYPES = [0, 4, 8, 9, 10, 11];
 
 interface IgdbNamed { name: string }
+interface IgdbImage { image_id: string; width?: number; height?: number; alpha_channel?: boolean }
+
 interface IgdbGame {
   id: number;
   name: string;
@@ -41,8 +43,8 @@ interface IgdbGame {
   collections?: IgdbNamed[];
   platforms?: number[];
   cover?: { image_id: string };
-  artworks?: { image_id: string }[];
-  screenshots?: { image_id: string }[];
+  artworks?: IgdbImage[];
+  screenshots?: IgdbImage[];
 }
 
 export async function token(clientId: string, secret: string): Promise<string> {
@@ -69,8 +71,28 @@ export async function query(clientId: string, accessToken: string, body: string)
 }
 
 /** Landscape image id: first artwork, else first screenshot. */
+/**
+ * True when an artwork can fill a 16:9 banner: wide enough and opaque. IGDB artworks also include
+ * transparent logos and tall posters, which turn into a zoomed-in slice of a logo when cropped.
+ */
+export function isSceneArt(a: IgdbImage): boolean {
+  if (a.alpha_channel) return false;
+  if (!a.width || !a.height) return false;
+  return a.width / a.height >= 1.3;
+}
+
+/** Landscape art candidates for the series card, best first: scene-like artworks, then screenshots, then any artwork. */
+export function artCandidates(g: Pick<IgdbGame, 'artworks' | 'screenshots'>): string[] {
+  const ids = [
+    ...(g.artworks ?? []).filter(isSceneArt),
+    ...(g.screenshots ?? []),
+    ...(g.artworks ?? []),
+  ].map((a) => a.image_id);
+  return [...new Set(ids)];
+}
+
 export function pickArt(g: Pick<IgdbGame, 'artworks' | 'screenshots'>): string | null {
-  return g.artworks?.[0]?.image_id ?? g.screenshots?.[0]?.image_id ?? null;
+  return artCandidates(g)[0] ?? null;
 }
 
 export function toGame(g: IgdbGame): Game | null {
@@ -108,7 +130,7 @@ async function fetchRaw(): Promise<IgdbGame[]> {
   if (!clientId || !secret) throw new Error('Set IGDB_CLIENT_ID and IGDB_CLIENT_SECRET');
   const accessToken = await token(clientId, secret);
 
-  const fields = 'name,slug,first_release_date,total_rating_count,genres.name,themes.name,game_modes.name,player_perspectives.name,keywords.name,franchises.name,collections.name,platforms,cover.image_id,artworks.image_id,screenshots.image_id';
+  const fields = 'name,slug,first_release_date,total_rating_count,genres.name,themes.name,game_modes.name,player_perspectives.name,keywords.name,franchises.name,collections.name,platforms,cover.image_id,artworks.image_id,artworks.width,artworks.height,artworks.alpha_channel,screenshots.image_id';
   const raw: IgdbGame[] = [];
   let kept = 0;
   for (let offset = 0; kept < GAME_LIMIT; offset += PAGE) {
