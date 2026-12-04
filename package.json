@@ -9,7 +9,7 @@
     "test": "vitest run",
     "typecheck": "tsc",
     "fetch-games": "tsx scripts/fetch-igdb.ts",
-    "fetch-art": "tsx scripts/fetch-art.ts",
+    "fetch-extras": "tsx scripts/fetch-extras.ts",
     "apply-overrides": "tsx scripts/apply-overrides.ts",
     "eval-personas": "tsx scripts/eval-personas.ts"
   },

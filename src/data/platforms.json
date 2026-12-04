@@ -1,0 +1,776 @@
+{
+ "3": {
+  "name": "Linux",
+  "short": "Linux",
+  "generation": null,
+  "type": 4
+ },
+ "4": {
+  "name": "Nintendo 64",
+  "short": "N64",
+  "generation": 5,
+  "type": 1
+ },
+ "5": {
+  "name": "Wii",
+  "short": "Wii",
+  "generation": 7,
+  "type": 1
+ },
+ "6": {
+  "name": "PC (Microsoft Windows)",
+  "short": "PC",
+  "generation": null,
+  "type": 4
+ },
+ "7": {
+  "name": "PlayStation",
+  "short": "PS1",
+  "generation": 5,
+  "type": 1
+ },
+ "8": {
+  "name": "PlayStation 2",
+  "short": "PS2",
+  "generation": 6,
+  "type": 1
+ },
+ "9": {
+  "name": "PlayStation 3",
+  "short": "PS3",
+  "generation": 7,
+  "type": 1
+ },
+ "11": {
+  "name": "Xbox",
+  "short": "XBOX",
+  "generation": 6,
+  "type": 1
+ },
+ "12": {
+  "name": "Xbox 360",
+  "short": "X360",
+  "generation": 7,
+  "type": 1
+ },
+ "13": {
+  "name": "DOS",
+  "short": "DOS",
+  "generation": null,
+  "type": 4
+ },
+ "14": {
+  "name": "Mac",
+  "short": "Mac",
+  "generation": null,
+  "type": 4
+ },
+ "15": {
+  "name": "Commodore C64/128/MAX",
+  "short": "C64",
+  "generation": null,
+  "type": 6
+ },
+ "16": {
+  "name": "Amiga",
+  "short": "Amiga",
+  "generation": null,
+  "type": 6
+ },
+ "18": {
+  "name": "Nintendo Entertainment System",
+  "short": "NES",
+  "generation": 3,
+  "type": 1
+ },
+ "19": {
+  "name": "Super Nintendo Entertainment System",
+  "short": "SNES",
+  "generation": 4,
+  "type": 1
+ },
+ "20": {
+  "name": "Nintendo DS",
+  "short": "NDS",
+  "generation": 7,
+  "type": 5
+ },
+ "21": {
+  "name": "Nintendo GameCube",
+  "short": "NGC",
+  "generation": 6,
+  "type": 1
+ },
+ "22": {
+  "name": "Game Boy Color",
+  "short": "GBC",
+  "generation": 5,
+  "type": 5
+ },
+ "23": {
+  "name": "Dreamcast",
+  "short": "DC",
+  "generation": 6,
+  "type": 1
+ },
+ "24": {
+  "name": "Game Boy Advance",
+  "short": "GBA",
+  "generation": 6,
+  "type": 5
+ },
+ "25": {
+  "name": "Amstrad CPC",
+  "short": "ACPC",
+  "generation": null,
+  "type": 6
+ },
+ "26": {
+  "name": "ZX Spectrum",
+  "short": "ZXS",
+  "generation": null,
+  "type": 6
+ },
+ "27": {
+  "name": "MSX",
+  "short": "MSX",
+  "generation": null,
+  "type": 6
+ },
+ "29": {
+  "name": "Sega Mega Drive/Genesis",
+  "short": "Genesis/MegaDrive",
+  "generation": 4,
+  "type": 1
+ },
+ "30": {
+  "name": "Sega 32X",
+  "short": "Sega32",
+  "generation": 4,
+  "type": 1
+ },
+ "32": {
+  "name": "Sega Saturn",
+  "short": "Saturn",
+  "generation": 5,
+  "type": 1
+ },
+ "33": {
+  "name": "Game Boy",
+  "short": "Game Boy",
+  "generation": 4,
+  "type": 5
+ },
+ "35": {
+  "name": "Sega Game Gear",
+  "short": "Game Gear",
+  "generation": 4,
+  "type": 5
+ },
+ "37": {
+  "name": "Nintendo 3DS",
+  "short": "3DS",
+  "generation": 8,
+  "type": 5
+ },
+ "38": {
+  "name": "PlayStation Portable",
+  "short": "PSP",
+  "generation": 7,
+  "type": 5
+ },
+ "41": {
+  "name": "Wii U",
+  "short": "WiiU",
+  "generation": 8,
+  "type": 1
+ },
+ "42": {
+  "name": "N-Gage",
+  "short": "NGage",
+  "generation": 6,
+  "type": 5
+ },
+ "44": {
+  "name": "Tapwave Zodiac",
+  "short": "zod",
+  "generation": null,
+  "type": 5
+ },
+ "46": {
+  "name": "PlayStation Vita",
+  "short": "Vita",
+  "generation": 8,
+  "type": 5
+ },
+ "48": {
+  "name": "PlayStation 4",
+  "short": "PS4",
+  "generation": 8,
+  "type": 1
+ },
+ "49": {
+  "name": "Xbox One",
+  "short": "XONE",
+  "generation": 8,
+  "type": 1
+ },
+ "50": {
+  "name": "3DO Interactive Multiplayer",
+  "short": "3DO",
+  "generation": 5,
+  "type": 1
+ },
+ "51": {
+  "name": "Family Computer Disk System",
+  "short": "fds",
+  "generation": 3,
+  "type": 1
+ },
+ "52": {
+  "name": "Arcade",
+  "short": "Arcade",
+  "generation": null,
+  "type": 2
+ },
+ "53": {
+  "name": "MSX2",
+  "short": "MSX2",
+  "generation": null,
+  "type": 6
+ },
+ "57": {
+  "name": "WonderSwan",
+  "short": "WonderSwan",
+  "generation": 5,
+  "type": 5
+ },
+ "58": {
+  "name": "Super Famicom",
+  "short": "SFAM",
+  "generation": 4,
+  "type": 1
+ },
+ "59": {
+  "name": "Atari 2600",
+  "short": "Atari2600",
+  "generation": 2,
+  "type": 1
+ },
+ "60": {
+  "name": "Atari 7800",
+  "short": "Atari7800",
+  "generation": 3,
+  "type": 1
+ },
+ "61": {
+  "name": "Atari Lynx",
+  "short": "Lynx",
+  "generation": 4,
+  "type": 5
+ },
+ "62": {
+  "name": "Atari Jaguar",
+  "short": "Jaguar",
+  "generation": 5,
+  "type": 1
+ },
+ "63": {
+  "name": "Atari ST/STE",
+  "short": "Atari-ST",
+  "generation": null,
+  "type": 6
+ },
+ "64": {
+  "name": "Sega Master System/Mark III",
+  "short": "SMS",
+  "generation": 3,
+  "type": 1
+ },
+ "65": {
+  "name": "Atari 8-bit",
+  "short": "Atari8bit",
+  "generation": null,
+  "type": 6
+ },
+ "66": {
+  "name": "Atari 5200",
+  "short": "Atari5200",
+  "generation": 2,
+  "type": 1
+ },
+ "67": {
+  "name": "Intellivision",
+  "short": "intellivision",
+  "generation": 2,
+  "type": 1
+ },
+ "68": {
+  "name": "ColecoVision",
+  "short": "colecovision",
+  "generation": 2,
+  "type": 1
+ },
+ "69": {
+  "name": "BBC Microcomputer System",
+  "short": "bbcmicro",
+  "generation": null,
+  "type": 6
+ },
+ "70": {
+  "name": "Vectrex",
+  "short": "vectrex",
+  "generation": 2,
+  "type": 1
+ },
+ "71": {
+  "name": "Commodore VIC-20",
+  "short": "vic-20",
+  "generation": null,
+  "type": 6
+ },
+ "72": {
+  "name": "Ouya",
+  "short": "Ouya",
+  "generation": 8,
+  "type": 1
+ },
+ "75": {
+  "name": "Apple II",
+  "short": "Apple][",
+  "generation": null,
+  "type": 6
+ },
+ "77": {
+  "name": "Sharp X1",
+  "short": "x1",
+  "generation": null,
+  "type": 6
+ },
+ "78": {
+  "name": "Sega CD",
+  "short": "Sega CD",
+  "generation": 4,
+  "type": 1
+ },
+ "79": {
+  "name": "Neo Geo MVS",
+  "short": "neogeomvs",
+  "generation": null,
+  "type": 2
+ },
+ "80": {
+  "name": "Neo Geo AES",
+  "short": "neogeoaes",
+  "generation": 4,
+  "type": 1
+ },
+ "82": {
+  "name": "Web browser",
+  "short": "browser",
+  "generation": null,
+  "type": 3
+ },
+ "84": {
+  "name": "SG-1000",
+  "short": "sg1000",
+  "generation": 3,
+  "type": 1
+ },
+ "86": {
+  "name": "TurboGrafx-16/PC Engine",
+  "short": "turbografx16",
+  "generation": 4,
+  "type": 1
+ },
+ "90": {
+  "name": "Commodore PET",
+  "short": "cpet",
+  "generation": null,
+  "type": 6
+ },
+ "93": {
+  "name": "Commodore 16",
+  "short": "C16",
+  "generation": null,
+  "type": 6
+ },
+ "94": {
+  "name": "Commodore Plus/4",
+  "short": "C+4",
+  "generation": null,
+  "type": 6
+ },
+ "99": {
+  "name": "Family Computer",
+  "short": "famicom",
+  "generation": 3,
+  "type": 1
+ },
+ "104": {
+  "name": "HP 2100",
+  "short": "hp2100",
+  "generation": null,
+  "type": 6
+ },
+ "109": {
+  "name": "CDC Cyber 70",
+  "short": "cdccyber70",
+  "generation": null,
+  "type": 6
+ },
+ "113": {
+  "name": "OnLive Game System",
+  "short": "OnLive",
+  "generation": null,
+  "type": 3
+ },
+ "114": {
+  "name": "Amiga CD32",
+  "short": "Amiga CD32",
+  "generation": 5,
+  "type": 1
+ },
+ "115": {
+  "name": "Apple IIGS",
+  "short": "Apple IIGS",
+  "generation": null,
+  "type": 6
+ },
+ "116": {
+  "name": "Acorn Archimedes",
+  "short": "Acorn Archimedes",
+  "generation": null,
+  "type": 6
+ },
+ "117": {
+  "name": "Philips CD-i",
+  "short": "Philips CDI",
+  "generation": null,
+  "type": 1
+ },
+ "118": {
+  "name": "FM Towns",
+  "short": "FM Towns",
+  "generation": null,
+  "type": 6
+ },
+ "121": {
+  "name": "Sharp X68000",
+  "short": "Sharp X68000",
+  "generation": null,
+  "type": 6
+ },
+ "123": {
+  "name": "WonderSwan Color",
+  "short": "WonderSwan Color",
+  "generation": 5,
+  "type": 5
+ },
+ "125": {
+  "name": "PC-8800 Series",
+  "short": "PC-8800 Series",
+  "generation": null,
+  "type": 6
+ },
+ "126": {
+  "name": "TRS-80",
+  "short": "TRS-80",
+  "generation": null,
+  "type": 6
+ },
+ "129": {
+  "name": "Texas Instruments TI-99",
+  "short": "ti-99",
+  "generation": null,
+  "type": 6
+ },
+ "130": {
+  "name": "Nintendo Switch",
+  "short": "Switch",
+  "generation": 8,
+  "type": 1
+ },
+ "131": {
+  "name": "Super NES CD-ROM System",
+  "short": "Super NES CD-ROM System",
+  "generation": 4,
+  "type": 1
+ },
+ "132": {
+  "name": "Amazon Fire TV",
+  "short": "FireTV",
+  "generation": null,
+  "type": 3
+ },
+ "134": {
+  "name": "Acorn Electron",
+  "short": "Acorn Electron",
+  "generation": null,
+  "type": 6
+ },
+ "136": {
+  "name": "Neo Geo CD",
+  "short": "Neo Geo CD",
+  "generation": 4,
+  "type": 1
+ },
+ "137": {
+  "name": "New Nintendo 3DS",
+  "short": "New 3DS",
+  "generation": 8,
+  "type": 5
+ },
+ "147": {
+  "name": "AY-3-8606",
+  "short": "AY-3-8606",
+  "generation": null,
+  "type": 1
+ },
+ "149": {
+  "name": "PC-9800 Series",
+  "short": "PC-9800 Series",
+  "generation": null,
+  "type": 6
+ },
+ "150": {
+  "name": "Turbografx-16/PC Engine CD",
+  "short": "Turbografx-16/PC Engine CD",
+  "generation": null,
+  "type": 6
+ },
+ "151": {
+  "name": "TRS-80 Color Computer",
+  "short": "TRS-80 Color Computer",
+  "generation": null,
+  "type": 6
+ },
+ "152": {
+  "name": "FM-7",
+  "short": "FM-7",
+  "generation": null,
+  "type": 6
+ },
+ "155": {
+  "name": "Tatung Einstein",
+  "short": "Tatung Einstein",
+  "generation": null,
+  "type": 6
+ },
+ "157": {
+  "name": "NEC PC-6000 Series",
+  "short": "NEC PC-6000 Series",
+  "generation": null,
+  "type": 6
+ },
+ "158": {
+  "name": "Commodore CDTV",
+  "short": "Commodore CDTV",
+  "generation": null,
+  "type": 6
+ },
+ "159": {
+  "name": "Nintendo DSi",
+  "short": "Nintendo DSi",
+  "generation": 7,
+  "type": 5
+ },
+ "161": {
+  "name": "Windows Mixed Reality",
+  "short": "Windows Mixed Reality",
+  "generation": null,
+  "type": null
+ },
+ "162": {
+  "name": "Oculus VR",
+  "short": "Oculus VR",
+  "generation": null,
+  "type": null
+ },
+ "163": {
+  "name": "SteamVR",
+  "short": "Steam VR",
+  "generation": null,
+  "type": null
+ },
+ "164": {
+  "name": "Daydream",
+  "short": "Daydream",
+  "generation": null,
+  "type": null
+ },
+ "165": {
+  "name": "PlayStation VR",
+  "short": "PSVR",
+  "generation": 8,
+  "type": 1
+ },
+ "167": {
+  "name": "PlayStation 5",
+  "short": "PS5",
+  "generation": 9,
+  "type": 1
+ },
+ "169": {
+  "name": "Xbox Series X|S",
+  "short": "Series X|S",
+  "generation": 9,
+  "type": 1
+ },
+ "170": {
+  "name": "Google Stadia",
+  "short": "Stadia",
+  "generation": null,
+  "type": 3
+ },
+ "237": {
+  "name": "Sol-20",
+  "short": "Sol-20",
+  "generation": null,
+  "type": 6
+ },
+ "238": {
+  "name": "DVD Player",
+  "short": "DVD Player",
+  "generation": null,
+  "type": 1
+ },
+ "239": {
+  "name": "Blu-ray Player",
+  "short": "Blu-ray Player",
+  "generation": null,
+  "type": 1
+ },
+ "240": {
+  "name": "Zeebo",
+  "short": "Zeebo",
+  "generation": 7,
+  "type": 1
+ },
+ "306": {
+  "name": "Satellaview",
+  "short": "Satellaview",
+  "generation": 4,
+  "type": 1
+ },
+ "372": {
+  "name": "OOParts",
+  "short": "OOParts",
+  "generation": null,
+  "type": 3
+ },
+ "374": {
+  "name": "Sharp MZ-2200",
+  "short": "Sharp MZ-2200",
+  "generation": null,
+  "type": 6
+ },
+ "377": {
+  "name": "Plug & Play",
+  "short": "Plug & Play",
+  "generation": null,
+  "type": 3
+ },
+ "384": {
+  "name": "Oculus Quest",
+  "short": "Oculus Quest",
+  "generation": null,
+  "type": 1
+ },
+ "385": {
+  "name": "Oculus Rift",
+  "short": "Oculus Rift",
+  "generation": null,
+  "type": 1
+ },
+ "386": {
+  "name": "Meta Quest 2",
+  "short": "Meta Quest 2",
+  "generation": null,
+  "type": 1
+ },
+ "388": {
+  "name": "Gear VR",
+  "short": "Gear VR",
+  "generation": null,
+  "type": 1
+ },
+ "390": {
+  "name": "PlayStation VR2",
+  "short": "PSVR2",
+  "generation": 9,
+  "type": 1
+ },
+ "405": {
+  "name": "Windows Mobile",
+  "short": "Windows Mobile",
+  "generation": null,
+  "type": 4
+ },
+ "409": {
+  "name": "Legacy Computer",
+  "short": "Legacy Computer",
+  "generation": null,
+  "type": 6
+ },
+ "410": {
+  "name": "Atari Jaguar CD",
+  "short": "Atari Jaguar CD",
+  "generation": 5,
+  "type": 1
+ },
+ "411": {
+  "name": "Handheld Electronic LCD",
+  "short": "Handheld",
+  "generation": null,
+  "type": 5
+ },
+ "413": {
+  "name": "Leapster Explorer/LeadPad Explorer",
+  "short": "Leapster Explorer/LeadPad Explorer",
+  "generation": 7,
+  "type": 5
+ },
+ "416": {
+  "name": "64DD",
+  "short": "64DD",
+  "generation": 5,
+  "type": 1
+ },
+ "417": {
+  "name": "Palm OS",
+  "short": "Palm OS",
+  "generation": null,
+  "type": 4
+ },
+ "471": {
+  "name": "Meta Quest 3",
+  "short": "Meta Quest 3",
+  "generation": 9,
+  "type": 1
+ },
+ "472": {
+  "name": "visionOS",
+  "short": "visionOS",
+  "generation": null,
+  "type": 4
+ },
+ "478": {
+  "name": "Panasonic M2",
+  "short": "Panasonic M2",
+  "generation": 6,
+  "type": 1
+ },
+ "487": {
+  "name": "LaserActive",
+  "short": "LaserActive",
+  "generation": 4,
+  "type": 1
+ },
+ "508": {
+  "name": "Nintendo Switch 2",
+  "short": "Switch 2",
+  "generation": 9,
+  "type": 1
+ }
+}

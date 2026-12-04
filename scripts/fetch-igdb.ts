@@ -21,7 +21,7 @@ const CACHE = join(ROOT, 'scripts', '.cache', 'igdb-raw.json');
 const GAME_LIMIT = Number(process.env.GAME_LIMIT ?? 5000);
 const PAGE = 500; // IGDB max per request
 /** Phone/tablet platforms. A game only on these is excluded. */
-const MOBILE_PLATFORMS = new Set([34 /* Android */, 39 /* iOS */, 55 /* Legacy mobile */, 73 /* BlackBerry */, 74 /* Windows Phone */]);
+export const MOBILE_PLATFORMS = new Set([34 /* Android */, 39 /* iOS */, 55 /* Legacy mobile */, 73 /* BlackBerry */, 74 /* Windows Phone */]);
 /** IGDB game types to keep: main game, remake, remaster, expanded game, port, standalone expansion. */
 const GAME_TYPES = [0, 4, 8, 9, 10, 11];
 
@@ -90,6 +90,7 @@ export function toGame(g: IgdbGame): Game | null {
     cover: g.cover ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg` : null,
     art: pickArt(g),
     genres: names(g.genres),
+    platforms: platforms.filter((p) => !MOBILE_PLATFORMS.has(p)),
     series: g.franchises?.[0]?.name ?? g.collections?.[0]?.name ?? null,
     ratingCount: g.total_rating_count ?? 0,
     axes,
