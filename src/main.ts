@@ -9,6 +9,7 @@ import { ALL_ROUNDER_ICON, POLE_ICONS, titleIcon } from './data/titleIcons';
 import { funFacts, type FactTraits, type FunFact } from './funFacts';
 import { decodeScores, encodeScores } from './share';
 import { interleave } from './quizOrder';
+import { linkLabel, safeLinkUrl } from './gameLink';
 import { keepQuestMap, questMap, walkHero } from './questMap';
 import { TRAIT_IDS } from './data/traits';
 import { compassPoint, findLandmarks, isCentrist, quadrantOf, sideLabel, QUADRANTS, type CompassPoint } from './compass';
@@ -572,6 +573,7 @@ async function renderResults(code: string) {
         <div class="game-info">
           <span class="game-name">${esc(game.name)}</span>
           <span class="game-meta">${[game.year, game.genres.slice(0, 2).join(', ')].filter(Boolean).map((x) => esc(String(x))).join(' · ')}</span>
+          ${gameLinkChip(game)}
         </div>
         <span class="match">${Math.round(match)}<small>%</small></span>
       </li>`).join('');
@@ -580,6 +582,22 @@ async function renderResults(code: string) {
     app.querySelector('#favorites')!.innerHTML = '';
     app.querySelector('#facts-section')?.remove();
   }
+}
+
+const LINK_ICONS = {
+  store: '<path d="M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.8L19.5 8H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
+  wiki: '<path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/>',
+};
+
+/** A small chip on a matched game: where to buy it, or a wiki to read about it. Opens in a new tab. */
+function gameLinkChip(game: Game): string {
+  const url = safeLinkUrl(game.link);
+  if (!game.link || !url) return '';
+  const label = linkLabel(game.link);
+  return `<a class="game-link ${game.link.kind}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(`${label}: ${game.name} (opens in a new tab)`)}">
+            <svg viewBox="0 0 24 24" aria-hidden="true">${LINK_ICONS[game.link.kind]}</svg>${esc(label)}<span class="ext" aria-hidden="true">↗</span>
+          </a>`;
 }
 
 async function share(title: string) {

@@ -68,6 +68,8 @@ export interface Game {
   platforms?: number[];
   series: string | null;
   ratingCount: number;
+  /** Where to buy the game, or read about it when it is no longer sold. */
+  link?: GameLink;
   axes: AxisScores;
   /** 0-1 per axis: how much tag evidence backs the score. */
   confidence: AxisScores;
@@ -80,4 +82,13 @@ export interface PlatformInfo {
   generation: number | null;
   /** IGDB platform type: 1 console, 4 operating system, 5 portable console, 6 computer... */
   type: number | null;
+}
+
+export type LinkSite = 'steam' | 'gog' | 'epic' | 'itch' | 'nintendo' | 'playstation' | 'xbox' | 'fandom' | 'wiki' | 'wikipedia' | 'official' | 'igdb';
+
+export interface GameLink {
+  /** store: still sold there; wiki: read about it; info: official site or IGDB page. */
+  kind: 'store' | 'wiki' | 'info';
+  site: LinkSite;
+  url: string;
 }
