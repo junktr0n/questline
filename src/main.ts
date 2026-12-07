@@ -11,6 +11,7 @@ import { decodeScores, encodeScores } from './share';
 import { interleave } from './quizOrder';
 import { keepQuestMap, questMap, walkHero } from './questMap';
 import { TRAIT_IDS } from './data/traits';
+import { compassPoint, findLandmarks, isCentrist, quadrantOf, sideLabel, QUADRANTS, type CompassPoint } from './compass';
 import type { AnswerValue, AxisId, Game } from './types';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -396,6 +397,77 @@ function titleEmblems(profile: PlayerProfile): string {
   </ul>`;
 }
 
+/** Percent position of a compass point inside the plane (kept off the very edge). */
+const cmpPos = (p: CompassPoint) => {
+  const c = (v: number) => Math.min(96, Math.max(4, v));
+  return `left:${c(50 + p.x).toFixed(1)}%;top:${c(50 - p.y).toFixed(1)}%`;
+};
+
+/** The political-compass-style map: four quadrants, landmark games, your top matches and you. */
+function compassSection(profile: PlayerProfile): string {
+  const you = compassPoint(profile.scores, profile.unanswered);
+  const q = quadrantOf(you);
+  const centrist = isCentrist(you);
+  const xText = sideLabel(you.x, 'Chill', 'Hardcore');
+  const yText = sideLabel(you.y, 'Sandbox', 'Authored');
+  const quads = (['storybook', 'gauntlet', 'homestead', 'battleground'] as const).map((id) => `
+        <div class="cmp-q cmp-${id}${id === q.id ? ' mine' : ''}"><span class="cmp-q-name">${esc(QUADRANTS[id].name)}</span></div>`).join('');
+  return `
+      <section id="compass-section">
+        <h2>Your gaming compass</h2>
+        <p class="section-lead">Like a political compass, but for play. Left to right is how much friction you want. Top to bottom is who runs the show: the designer or you.</p>
+        <div class="cmp-wrap">
+          <figure class="cmp">
+            <div class="cmp-plane" role="img" aria-label="${esc(`Gaming compass: you are ${xText} and ${yText}, in the ${q.name} quadrant`)}">
+              ${quads}
+              <span class="cmp-axis cmp-top">Authored</span>
+              <span class="cmp-axis cmp-bottom">Sandbox</span>
+              <span class="cmp-axis cmp-left">Chill</span>
+              <span class="cmp-axis cmp-right">Hardcore</span>
+              <ul class="cmp-dots" id="cmp-dots" aria-hidden="true"></ul>
+              <div class="cmp-you" style="${cmpPos(you)}"><span class="cmp-you-orb"></span><span class="cmp-you-label">You</span></div>
+            </div>
+          </figure>
+          <article class="side-card cmp-card">
+            <div class="side-body">
+              <div class="pills"><span class="pill">Your quadrant</span><span class="pill sub">${esc(q.tag)}</span></div>
+              <h3>${centrist ? `Centrist <small>leaning ${esc(q.name)}</small>` : esc(q.name)}</h3>
+              <p>${centrist ? `You sit near the middle of the map and can enjoy a bit of everything, with a slight lean toward the ${esc(q.name)} corner.` : esc(q.blurb)}</p>
+              <dl class="cmp-stats">
+                <div><dt>Chill / Hardcore</dt><dd>${esc(xText)}</dd><span>Challenge, Mood and Rivalry</span></div>
+                <div><dt>Authored / Sandbox</dt><dd>${esc(yText)}</dd><span>Story, Freedom, Replay and Modding</span></div>
+              </dl>
+              <p class="cmp-near" id="cmp-near"></p>
+              <ul class="cmp-legend">
+                <li><span class="cmp-key you"></span>You</li>
+                <li><span class="cmp-key match"></span>Your top 3 games</li>
+                <li><span class="cmp-key ref"></span>Well-known games</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+      </section>`;
+}
+
+/** Adds landmark games and the player's top 3 matches to the compass once the game list has loaded. */
+function fillCompass(profile: PlayerProfile, games: Game[], matches: Match[]) {
+  const dots = app.querySelector('#cmp-dots');
+  if (!dots) return;
+  const top = matches.slice(0, 3);
+  const topIds = new Set(top.map((m) => m.game.id));
+  const refs = findLandmarks(games).filter((l) => !topIds.has(l.game.id));
+  dots.innerHTML = [
+    ...refs.map((l) => `<li class="cmp-ref${l.flip ? ' flip' : ''}" style="${cmpPos(l.point)}"><span class="cmp-dot"></span><span class="cmp-label">${esc(l.label)}</span></li>`),
+    ...top.map((m, i) => `<li class="cmp-match" style="${cmpPos(compassPoint(m.game.axes))}" title="${esc(`#${i + 1} ${m.game.name}`)}"><span class="cmp-dot">${i + 1}</span></li>`),
+  ].join('');
+  const you = compassPoint(profile.scores, profile.unanswered);
+  const nearest = refs
+    .map((l) => ({ l, d: Math.hypot(l.point.x - you.x, l.point.y - you.y) }))
+    .sort((a, b) => a.d - b.d)[0];
+  const near = app.querySelector('#cmp-near');
+  if (near && nearest) near.textContent = `Your nearest landmark is ${nearest.l.game.name}. Numbered dots are your top 3 matches.`;
+}
+
 async function renderResults(code: string) {
   setKeys(null);
   const decoded = decodeScores(code);
@@ -446,6 +518,7 @@ async function renderResults(code: string) {
         <p class="section-lead">What your top 50 matches say about how you play.</p>
         <ul class="facts" id="facts"><li class="fact loading">Digging through your matches…</li></ul>
       </section>
+      ${compassSection(profile)}
       <section>
         <h2>All 12 axes</h2>
         <p class="section-lead">Where you land on every dimension of play, from 0 to 100% toward each side.</p>
@@ -486,6 +559,7 @@ async function renderResults(code: string) {
         ? genreCard(fav.genre, fav.genreGames)
         : '<article class="side-card"><div class="side-body"><div class="pills"><span class="pill">Favorite genre</span></div><h3>A bit of everything</h3></div></article>',
     ].join('');
+    fillCompass(profile, games, matches);
     const facts = funFacts(matches, (profile as PlayerProfile & { traits?: FactTraits }).traits ?? {});
     if (facts.length) app.querySelector('#facts')!.innerHTML = facts.map(factTile).join('');
     else app.querySelector('#facts-section')!.remove();
