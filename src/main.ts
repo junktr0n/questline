@@ -11,6 +11,7 @@ import { decodeScores, encodeScores } from './share';
 import { interleave } from './quizOrder';
 import { linkLabel, safeLinkUrl } from './gameLink';
 import { keepQuestMap, questMap, walkHero } from './questMap';
+import { compassPath, liveCompass, updateLiveCompass } from './liveCompass';
 import { TRAIT_IDS } from './data/traits';
 import { compassPoint, findLandmarks, isCentrist, quadrantOf, sideLabel, QUADRANTS, type CompassPoint } from './compass';
 import type { AnswerValue, AxisId, Game } from './types';
@@ -235,12 +236,18 @@ function renderQuiz(mode: Mode) {
   setTitle(`Question ${state.index + 1}`);
 
   const previousMap = app.querySelector('.quest');
+  const previousCompass = app.querySelector('.cmp-live');
   app.innerHTML = `
     <main class="quiz">
       <div class="quiz-panel">
       ${questMap(mode, mapPct, `${state.index} of ${ORDER.length} answered`)}
-      <p class="counter">${mode === 'long' ? 'Full quiz · ' : ''}Question ${state.index + 1} of ${ORDER.length}</p>
-      <h1 class="statement">${esc(q.text)}</h1>
+      <div class="quiz-head">
+        <div class="quiz-head-text">
+          <p class="counter">${mode === 'long' ? 'Full quiz · ' : ''}Question ${state.index + 1} of ${ORDER.length}</p>
+          <h1 class="statement">${esc(q.text)}</h1>
+        </div>
+        ${liveCompass(mode)}
+      </div>
       <div class="choices">
         ${CHOICES.map((c) => `
           <button class="choice ${current === c.value ? 'selected' : ''}" data-value="${c.value}">
@@ -258,6 +265,7 @@ function renderQuiz(mode: Mode) {
 
   keepQuestMap(app, previousMap, mode);
   walkHero(app, mode, mapPct);
+  updateLiveCompass(app, previousCompass, mode, compassPath(QUIZZES[mode].questions, ORDER, state.answers, state.index));
 
   const answer = (value: AnswerValue) => {
     state.answers[q.id] = value;
