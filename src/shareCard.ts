@@ -17,6 +17,8 @@ export const CARD_FORMATS: Record<CardFormat, { w: number; h: number; label: str
 export interface CardEmblem { word: string; icon: string; hue: number }
 export interface CardGame { name: string; cover: string | null; year: number | null; match: number; point: CompassPoint }
 
+export interface CardArchetype { name: string; short: string; match: number; icon: string; hue: number; point: CompassPoint }
+
 export interface CardData {
   title: string;
   emblems: CardEmblem[];
@@ -27,6 +29,8 @@ export interface CardData {
   yText: string;
   you: CompassPoint;
   games: CardGame[];
+  /** The closest gamer archetype, plotted on the compass and named under it. */
+  archetype?: CardArchetype;
   /** Short site address printed at the bottom, without the protocol. */
   site: string;
 }
@@ -108,7 +112,7 @@ const loadImage = (src: string, cors = true) => new Promise<HTMLImageElement | n
 const iconSvg = (paths: string, color: string) =>
   `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="96" height="96" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`)}`;
 
-interface Assets { covers: (HTMLImageElement | null)[]; icons: (HTMLImageElement | null)[] }
+interface Assets { covers: (HTMLImageElement | null)[]; icons: (HTMLImageElement | null)[]; archIcon: HTMLImageElement | null }
 
 /** Covers are cached by URL so switching formats does not refetch them. */
 const coverCache = new Map<string, Promise<HTMLImageElement | null>>();
@@ -120,7 +124,8 @@ async function loadAssets(data: CardData): Promise<Assets> {
     return coverCache.get(g.cover)!;
   }));
   const icons = Promise.all(data.emblems.map((e) => loadImage(iconSvg(e.icon, '#ffffff'), false)));
-  return { covers: await covers, icons: await icons };
+  const archIcon = data.archetype ? loadImage(iconSvg(data.archetype.icon, '#ffffff'), false) : Promise.resolve(null);
+  return { covers: await covers, icons: await icons, archIcon: await archIcon };
 }
 
 async function loadFonts() {
@@ -309,18 +314,7 @@ function emblems(ctx: Ctx, list: CardEmblem[], icons: (HTMLImageElement | null)[
     ctx.lineWidth = 1.5;
     ctx.stroke();
     const or = h / 2 - 4;
-    const ocx = cx + 4 + or;
-    const ocy = y + h / 2;
-    const g = ctx.createRadialGradient(ocx - or * 0.35, ocy - or * 0.4, or * 0.1, ocx, ocy, or);
-    g.addColorStop(0, `hsl(${e.hue} 95% 80%)`);
-    g.addColorStop(0.5, `hsl(${e.hue} 75% 52%)`);
-    g.addColorStop(1, `hsl(${e.hue} 80% 28%)`);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(ocx, ocy, or, 0, Math.PI * 2);
-    ctx.fill();
-    const icon = icons[i];
-    if (icon) ctx.drawImage(icon, ocx - or * 0.62, ocy - or * 0.62, or * 1.24, or * 1.24);
+    iconOrb(ctx, cx + 4 + or, y + h / 2, or, e.hue, icons[i]);
     ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -332,7 +326,20 @@ function emblems(ctx: Ctx, list: CardEmblem[], icons: (HTMLImageElement | null)[
 }
 
 /** The gaming compass: four tinted quadrants, axis names, your top 3 games and you. */
-function compass(ctx: Ctx, data: CardData, x: number, y: number, size: number) {
+/** A glossy orb in an axis hue, with a white title icon inside. */
+function iconOrb(ctx: Ctx, cx: number, cy: number, r: number, hue: number, icon: HTMLImageElement | null) {
+  const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r);
+  g.addColorStop(0, `hsl(${hue} 95% 80%)`);
+  g.addColorStop(0.5, `hsl(${hue} 75% 52%)`);
+  g.addColorStop(1, `hsl(${hue} 80% 28%)`);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  if (icon) ctx.drawImage(icon, cx - r * 0.62, cy - r * 0.62, r * 1.24, r * 1.24);
+}
+
+function compass(ctx: Ctx, data: CardData, x: number, y: number, size: number, archIcon: HTMLImageElement | null = null) {
   const half = size / 2;
   const r = size * 0.04;
   ctx.save();
@@ -398,6 +405,37 @@ function compass(ctx: Ctx, data: CardData, x: number, y: number, size: number) {
   axisLabel('Sandbox', x + half, y + size - edge);
   axisLabel('Chill', x + edge, y + half, -Math.PI / 2);
   axisLabel('Hardcore', x + size - edge, y + half, Math.PI / 2);
+
+  // Closest archetype, drawn under the game dots and you.
+  if (data.archetype) {
+    // Kept clear of the corner names and axis labels, which sit in the outer 10%.
+    const raw = compassXY(data.archetype.point, size);
+    const keep = (v: number) => Math.min(size * 0.86, Math.max(size * 0.14, v));
+    const p = { x: keep(raw.x), y: keep(raw.y) };
+    const ar = size * 0.034;
+    ctx.save();
+    ctx.shadowColor = `hsl(${data.archetype.hue} 90% 60% / 0.8)`;
+    ctx.shadowBlur = ar * 0.8;
+    iconOrb(ctx, x + p.x, y + p.y, ar, data.archetype.hue, archIcon);
+    ctx.restore();
+    ctx.strokeStyle = 'rgb(255 255 255 / 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x + p.x, y + p.y, ar, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = `800 ${size * 0.03}px ${BODY}`;
+    const label = data.archetype.short;
+    const lw = ctx.measureText(label).width;
+    const left = p.x > size * 0.62; // label on the side with room
+    const lx = left ? x + p.x - ar - 6 - lw : x + p.x + ar + 6;
+    ctx.fillStyle = 'rgb(6 22 52 / 0.75)';
+    roundRect(ctx, lx - 6, y + p.y - size * 0.022, lw + 12, size * 0.044, size * 0.022);
+    ctx.fill();
+    ctx.fillStyle = `hsl(${data.archetype.hue} 90% 85%)`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, lx, y + p.y + 1);
+  }
 
   // Top 3 games, numbered.
   const dotR = size * 0.032;
@@ -602,16 +640,48 @@ function quadrantLine(ctx: Ctx, d: CardData, x: number, y: number, size: number,
   ctx.fillText(text, startX + size * 1.2, y + 1);
 }
 
+/** "Closest archetype: The Lore Hunter · 84%" with the archetype's orb. */
+function archetypeLine(ctx: Ctx, d: CardData, icon: HTMLImageElement | null, x: number, y: number, size: number, maxW: number, align: 'left' | 'center' = 'left') {
+  const a = d.archetype;
+  if (!a) return;
+  const r = size * 0.75;
+  const pre = 'Closest archetype: ';
+  const pct = ` · ${Math.round(a.match)}%`;
+  ctx.font = `700 ${size}px ${BODY}`;
+  const preW = ctx.measureText(pre).width;
+  ctx.font = `800 ${size}px ${BODY}`;
+  const name = fitText(a.name, maxW - r * 2 - size * 0.5 - preW - ctx.measureText(pct).width, (s) => ctx.measureText(s).width);
+  const nameW = ctx.measureText(name).width;
+  const pctW = ctx.measureText(pct).width;
+  const total = r * 2 + size * 0.5 + preW + nameW + pctW;
+  let cx = align === 'center' ? x - total / 2 : x;
+  iconOrb(ctx, cx + r, y, r, a.hue, icon);
+  cx += r * 2 + size * 0.5;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = `700 ${size}px ${BODY}`;
+  ctx.fillStyle = 'rgb(200 225 255 / 0.8)';
+  ctx.fillText(pre, cx, y + 1);
+  cx += preW;
+  ctx.font = `800 ${size}px ${BODY}`;
+  ctx.fillStyle = `hsl(${a.hue} 90% 82%)`;
+  ctx.fillText(name, cx, y + 1);
+  cx += nameW;
+  ctx.fillStyle = '#e6f4ff';
+  ctx.fillText(pct, cx, y + 1);
+}
+
 function drawWide(ctx: Ctx, d: CardData, a: Assets) {
   const W = 1200;
   const H = 675;
   const M = 48;
   brand(ctx, M, 34, 1);
-  const cmpSize = 470;
+  const cmpSize = d.archetype ? 440 : 470;
   const cmpX = W - M - cmpSize;
   const cmpY = 104;
   glass(ctx, cmpX - 16, cmpY - 16, cmpSize + 32, cmpSize + 32, 30);
-  compass(ctx, d, cmpX, cmpY, cmpSize);
+  compass(ctx, d, cmpX, cmpY, cmpSize, a.archIcon);
+  archetypeLine(ctx, d, a.archIcon, cmpX + cmpSize / 2, cmpY + cmpSize + 46, 17, cmpSize + 32, 'center');
   const leftW = cmpX - 16 - M - 36;
   pill(ctx, 'Player type', M, 104, 15);
   const afterTitle = titleBlock(ctx, d.title, M, 148, leftW, [64, 58, 52, 46, 40], 2);
@@ -633,11 +703,12 @@ function drawSquare(ctx: Ctx, d: CardData, a: Assets) {
   const afterTitle = titleBlock(ctx, d.title, M, 178, W - M * 2, [84, 76, 68, 60, 52], 2);
   emblems(ctx, d.emblems, a.icons, M, afterTitle + 6, 22);
   quadrantLine(ctx, d, M, afterTitle + 92, 22, W - M * 2);
-  const top = afterTitle + 136;
+  archetypeLine(ctx, d, a.archIcon, M, afterTitle + 134, 22, W - M * 2);
+  const top = afterTitle + (d.archetype ? 176 : 136);
   const bottom = H - 100;
   const cmpSize = Math.min(470, bottom - top - 32);
   glass(ctx, M, top, cmpSize + 32, cmpSize + 32, 30);
-  compass(ctx, d, M + 16, top + 16, cmpSize);
+  compass(ctx, d, M + 16, top + 16, cmpSize, a.archIcon);
   const listX = M + cmpSize + 32 + 24;
   const listW = W - M - listX;
   const gap = 14;
@@ -664,6 +735,7 @@ function drawStory(ctx: Ctx, d: CardData, a: Assets) {
   const afterTitle = titleBlock(ctx, d.title, W / 2, 262, W - M * 2, [108, 98, 88, 78, 68], 2, 'center');
   emblems(ctx, d.emblems, a.icons, M, afterTitle + 6, 28, 'center', W - M * 2);
   quadrantLine(ctx, d, W / 2, afterTitle + 120, 28, W - M * 2, 'center');
+  archetypeLine(ctx, d, a.archIcon, W / 2, afterTitle + 172, 28, W - M * 2, 'center');
 
   // Bottom up: footer, then the 3 games, then the compass fills what is left.
   const footerY = H - 120;
@@ -671,11 +743,11 @@ function drawStory(ctx: Ctx, d: CardData, a: Assets) {
   const gap = 14;
   const rowsTop = footerY - 56 - (rowH * 3 + gap * 2);
   const headingY = rowsTop - 22;
-  const cmpTop = afterTitle + 168;
+  const cmpTop = afterTitle + (d.archetype ? 218 : 168);
   const frame = Math.min(W - M * 2, headingY - 64 - cmpTop);
   const cmpSize = frame - 40;
   glass(ctx, (W - frame) / 2, cmpTop, frame, frame, 36);
-  compass(ctx, d, (W - cmpSize) / 2, cmpTop + 20, cmpSize);
+  compass(ctx, d, (W - cmpSize) / 2, cmpTop + 20, cmpSize, a.archIcon);
   ctx.font = `800 ${34}px ${DISPLAY}`;
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'left';
