@@ -14,6 +14,8 @@ import { keepQuestMap, questMap, walkHero } from './questMap';
 import { compassPath, liveCompass, updateLiveCompass } from './liveCompass';
 import { TRAIT_IDS } from './data/traits';
 import { compassPoint, findLandmarks, isCentrist, quadrantOf, sideLabel, QUADRANTS, type CompassPoint } from './compass';
+import { openCardDialog } from './cardDialog';
+import type { CardData } from './shareCard';
 import { clickAndClash, codeFromLink, compareHash, compatibility, inviteHash, parseInviteRoute, parseResultsRoute, peekPendingInvite, savePendingInvite, sharedGames, takePendingInvite, verdict, NAME_MAX, type AxisCompare } from './compare';
 import { ARCHETYPES, rankArchetypes, type Archetype } from './data/archetypes';
 import type { AnswerValue, AxisId, Game } from './types';
@@ -406,12 +408,17 @@ function factTile(f: FunFact): string {
     </li>`;
 }
 
-/** Icon badges for the two words of the player title (or one for the All-Rounder). */
-function titleEmblems(profile: PlayerProfile): string {
+/** The words of the player title with their icons and hues (one word for the All-Rounder). */
+function titleWords(profile: PlayerProfile) {
   const parts = titleParts(profile.scores);
-  const words = parts
+  return parts
     ? [parts.adjective, parts.noun].map((w) => ({ word: w.word, icon: POLE_ICONS[w.axis][w.pole], hue: AXIS_HUE[w.axis] }))
     : [{ word: 'All-Rounder', icon: ALL_ROUNDER_ICON, hue: 200 }];
+}
+
+/** Icon badges for the two words of the player title (or one for the All-Rounder). */
+function titleEmblems(profile: PlayerProfile): string {
+  const words = titleWords(profile);
   return `<ul class="title-emblems">${words.map((w) => `
     <li class="emblem" style="--h:${w.hue}"><span class="emblem-orb">${titleIcon(w.icon)}</span>${esc(w.word)}</li>`).join('')}
   </ul>`;
@@ -765,6 +772,7 @@ async function renderResults(rest: string) {
             <ul class="axes compact">${ranked.slice(0, 3).map((id) => axisRow(id, profile)).join('')}</ul>
             <div class="actions">
               <button class="btn primary" data-act="share">Share my results</button>
+              <button class="btn" data-act="card" disabled title="Loading your games…">Get result card</button>
               <button class="btn" data-act="compare" aria-expanded="false" aria-controls="vs-invite">Compare with a friend</button>
               <button class="btn" data-act="retake">Retake quiz</button>
             </div>
@@ -840,6 +848,7 @@ async function renderResults(rest: string) {
     fillCompass(profile, games, matches);
     if (friend) fillSharedGames(profile, friend, games, matches);
     fillArchetypeGames(profile, games);
+    enableCardButton(title, profile, matches);
     const facts = funFacts(matches, (profile as PlayerProfile & { traits?: FactTraits }).traits ?? {});
     if (facts.length) app.querySelector('#facts')!.innerHTML = facts.map(factTile).join('');
     else app.querySelector('#facts-section')!.remove();
@@ -878,6 +887,35 @@ function gameLinkChip(game: Game): string {
   return `<a class="game-link ${game.link.kind}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(`${label}: ${game.name} (opens in a new tab)`)}">
             <svg viewBox="0 0 24 24" aria-hidden="true">${LINK_ICONS[game.link.kind]}</svg>${esc(label)}<span class="ext" aria-hidden="true">↗</span>
           </a>`;
+}
+
+/** Everything the shareable image needs, from the results page. */
+function cardData(title: string, profile: PlayerProfile, matches: Match[]): CardData {
+  const you = compassPoint(profile.scores, profile.unanswered);
+  const q = quadrantOf(you);
+  return {
+    title,
+    emblems: titleWords(profile),
+    quadrant: { id: q.id, name: q.name, tag: q.tag },
+    centrist: isCentrist(you),
+    xText: sideLabel(you.x, 'Chill', 'Hardcore'),
+    yText: sideLabel(you.y, 'Sandbox', 'Authored'),
+    you,
+    games: matches.slice(0, 3).map(({ game, match }) => ({ name: game.name, cover: game.cover, year: game.year ?? null, match, point: compassPoint(game.axes) })),
+    archetype: (() => {
+      const { archetype: a, match } = rankArchetypes(profile.scores, profile.unanswered)[0];
+      return { name: a.name, short: a.short, match, icon: POLE_ICONS[a.icon.axis][a.icon.pole], hue: archHue(a), point: compassPoint(a.scores) };
+    })(),
+    site: `${location.host}${location.pathname}`.replace(/\/(index\.html)?$/, ''),
+  };
+}
+
+function enableCardButton(title: string, profile: PlayerProfile, matches: Match[]) {
+  const btn = app.querySelector<HTMLButtonElement>('[data-act=card]');
+  if (!btn) return;
+  btn.disabled = false;
+  btn.removeAttribute('title');
+  btn.addEventListener('click', () => openCardDialog(cardData(title, profile, matches), `I'm ${title} on Questline. What kind of player are you?`, location.href));
 }
 
 async function shareLink(url: string, text: string, status: HTMLElement) {
