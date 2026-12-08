@@ -13,6 +13,8 @@ import { linkLabel, safeLinkUrl } from './gameLink';
 import { keepQuestMap, questMap, walkHero } from './questMap';
 import { TRAIT_IDS } from './data/traits';
 import { compassPoint, findLandmarks, isCentrist, quadrantOf, sideLabel, QUADRANTS, type CompassPoint } from './compass';
+import { openCardDialog } from './cardDialog';
+import type { CardData } from './shareCard';
 import type { AnswerValue, AxisId, Game } from './types';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -387,12 +389,17 @@ function factTile(f: FunFact): string {
     </li>`;
 }
 
-/** Icon badges for the two words of the player title (or one for the All-Rounder). */
-function titleEmblems(profile: PlayerProfile): string {
+/** The words of the player title with their icons and hues (one word for the All-Rounder). */
+function titleWords(profile: PlayerProfile) {
   const parts = titleParts(profile.scores);
-  const words = parts
+  return parts
     ? [parts.adjective, parts.noun].map((w) => ({ word: w.word, icon: POLE_ICONS[w.axis][w.pole], hue: AXIS_HUE[w.axis] }))
     : [{ word: 'All-Rounder', icon: ALL_ROUNDER_ICON, hue: 200 }];
+}
+
+/** Icon badges for the two words of the player title (or one for the All-Rounder). */
+function titleEmblems(profile: PlayerProfile): string {
+  const words = titleWords(profile);
   return `<ul class="title-emblems">${words.map((w) => `
     <li class="emblem" style="--h:${w.hue}"><span class="emblem-orb">${titleIcon(w.icon)}</span>${esc(w.word)}</li>`).join('')}
   </ul>`;
@@ -504,6 +511,7 @@ async function renderResults(code: string) {
             <ul class="axes compact">${ranked.slice(0, 3).map((id) => axisRow(id, profile)).join('')}</ul>
             <div class="actions">
               <button class="btn primary" data-act="share">Share my results</button>
+              <button class="btn" data-act="card" disabled title="Loading your games…">Get result card</button>
               <button class="btn" data-act="retake">Retake quiz</button>
             </div>
             <p class="share-status" aria-live="polite"></p>
@@ -561,6 +569,7 @@ async function renderResults(code: string) {
         : '<article class="side-card"><div class="side-body"><div class="pills"><span class="pill">Favorite genre</span></div><h3>A bit of everything</h3></div></article>',
     ].join('');
     fillCompass(profile, games, matches);
+    enableCardButton(title, profile, matches);
     const facts = funFacts(matches, (profile as PlayerProfile & { traits?: FactTraits }).traits ?? {});
     if (facts.length) app.querySelector('#facts')!.innerHTML = facts.map(factTile).join('');
     else app.querySelector('#facts-section')!.remove();
@@ -598,6 +607,31 @@ function gameLinkChip(game: Game): string {
   return `<a class="game-link ${game.link.kind}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(`${label}: ${game.name} (opens in a new tab)`)}">
             <svg viewBox="0 0 24 24" aria-hidden="true">${LINK_ICONS[game.link.kind]}</svg>${esc(label)}<span class="ext" aria-hidden="true">↗</span>
           </a>`;
+}
+
+/** Everything the shareable image needs, from the results page. */
+function cardData(title: string, profile: PlayerProfile, matches: Match[]): CardData {
+  const you = compassPoint(profile.scores, profile.unanswered);
+  const q = quadrantOf(you);
+  return {
+    title,
+    emblems: titleWords(profile),
+    quadrant: { id: q.id, name: q.name, tag: q.tag },
+    centrist: isCentrist(you),
+    xText: sideLabel(you.x, 'Chill', 'Hardcore'),
+    yText: sideLabel(you.y, 'Sandbox', 'Authored'),
+    you,
+    games: matches.slice(0, 3).map(({ game, match }) => ({ name: game.name, cover: game.cover, year: game.year ?? null, match, point: compassPoint(game.axes) })),
+    site: `${location.host}${location.pathname}`.replace(/\/(index\.html)?$/, ''),
+  };
+}
+
+function enableCardButton(title: string, profile: PlayerProfile, matches: Match[]) {
+  const btn = app.querySelector<HTMLButtonElement>('[data-act=card]');
+  if (!btn) return;
+  btn.disabled = false;
+  btn.removeAttribute('title');
+  btn.addEventListener('click', () => openCardDialog(cardData(title, profile, matches), `I'm ${title} on Questline. What kind of player are you?`, location.href));
 }
 
 async function share(title: string) {
