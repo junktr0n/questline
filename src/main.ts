@@ -13,6 +13,7 @@ import { linkLabel, safeLinkUrl } from './gameLink';
 import { keepQuestMap, questMap, walkHero } from './questMap';
 import { TRAIT_IDS } from './data/traits';
 import { compassPoint, findLandmarks, isCentrist, quadrantOf, sideLabel, QUADRANTS, type CompassPoint } from './compass';
+import { clickAndClash, codeFromLink, compareHash, compatibility, inviteHash, parseInviteRoute, parseResultsRoute, peekPendingInvite, savePendingInvite, sharedGames, takePendingInvite, verdict, NAME_MAX, type AxisCompare } from './compare';
 import type { AnswerValue, AxisId, Game } from './types';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -239,7 +240,7 @@ function renderQuiz(mode: Mode) {
     <main class="quiz">
       <div class="quiz-panel">
       ${questMap(mode, mapPct, `${state.index} of ${ORDER.length} answered`)}
-      <p class="counter">${mode === 'long' ? 'Full quiz · ' : ''}Question ${state.index + 1} of ${ORDER.length}</p>
+      <p class="counter">${mode === 'long' ? 'Full quiz · ' : ''}Question ${state.index + 1} of ${ORDER.length}${vsNote()}</p>
       <h1 class="statement">${esc(q.text)}</h1>
       <div class="choices">
         ${CHOICES.map((c) => `
@@ -299,8 +300,17 @@ function finishQuiz(mode: Mode, answers: Answers) {
   clearState(mode);
   // The long quiz always carries the trait part, even if every trait was skipped, so its links are recognizable.
   const traits = mode === 'long' ? { ...profile.traits } : undefined;
-  const code = encodeScores(profile.scores, profile.unanswered, traits);
-  go(`#/r/${mode === 'long' && !code.includes('-') ? `${code}-${'zz'.repeat(TRAIT_IDS.length)}` : code}`);
+  const raw = encodeScores(profile.scores, profile.unanswered, traits);
+  const code = mode === 'long' && !raw.includes('-') ? `${raw}-${'zz'.repeat(TRAIT_IDS.length)}` : raw;
+  // Taken from a friend's invite: land on the comparison instead of plain results.
+  const invite = takePendingInvite();
+  go(invite && invite.code !== code ? compareHash(code, invite.code, invite.name) : `#/r/${code}`);
+}
+
+/** " · vs Sam" on the quiz counter while a friend's invite is waiting. */
+function vsNote(): string {
+  const invite = peekPendingInvite();
+  return invite ? ` · <span class="vs-note">vs ${esc(invite.name || 'your friend')}</span>` : '';
 }
 
 const IMG = 'https://images.igdb.com/igdb/image/upload';
@@ -405,8 +415,10 @@ const cmpPos = (p: CompassPoint) => {
 };
 
 /** The political-compass-style map: four quadrants, landmark games, your top matches and you. */
-function compassSection(profile: PlayerProfile): string {
+function compassSection(profile: PlayerProfile, friend?: Friend): string {
   const you = compassPoint(profile.scores, profile.unanswered);
+  const them = friend && compassPoint(friend.profile.scores, friend.profile.unanswered);
+  const themLabel = friend?.name || 'Friend';
   const q = quadrantOf(you);
   const centrist = isCentrist(you);
   const xText = sideLabel(you.x, 'Chill', 'Hardcore');
@@ -419,13 +431,14 @@ function compassSection(profile: PlayerProfile): string {
         <p class="section-lead">Like a political compass, but for play. Left to right is how much friction you want. Top to bottom is who runs the show: the designer or you.</p>
         <div class="cmp-wrap">
           <figure class="cmp">
-            <div class="cmp-plane" role="img" aria-label="${esc(`Gaming compass: you are ${xText} and ${yText}, in the ${q.name} quadrant`)}">
+            <div class="cmp-plane" role="img" aria-label="${esc(`Gaming compass: you are ${xText} and ${yText}, in the ${q.name} quadrant${them ? `. ${themLabel} is in the ${quadrantOf(them).name} quadrant` : ''}`)}">
               ${quads}
               <span class="cmp-axis cmp-top">Authored</span>
               <span class="cmp-axis cmp-bottom">Sandbox</span>
               <span class="cmp-axis cmp-left">Chill</span>
               <span class="cmp-axis cmp-right">Hardcore</span>
               <ul class="cmp-dots" id="cmp-dots" aria-hidden="true"></ul>
+              ${them ? friendOnCompass(you, them, themLabel) : ''}
               <div class="cmp-you" style="${cmpPos(you)}"><span class="cmp-you-orb"></span><span class="cmp-you-label">You</span></div>
             </div>
           </figure>
@@ -441,6 +454,7 @@ function compassSection(profile: PlayerProfile): string {
               <p class="cmp-near" id="cmp-near"></p>
               <ul class="cmp-legend">
                 <li><span class="cmp-key you"></span>You</li>
+                ${them ? `<li><span class="cmp-key friend"></span>${esc(themLabel)}</li>` : ''}
                 <li><span class="cmp-key match"></span>Your top 3 games</li>
                 <li><span class="cmp-key ref"></span>Well-known games</li>
               </ul>
@@ -448,6 +462,16 @@ function compassSection(profile: PlayerProfile): string {
           </article>
         </div>
       </section>`;
+}
+
+/** The friend's dot, plus a dashed line from you to them. Positions match cmpPos. */
+function friendOnCompass(you: CompassPoint, them: CompassPoint, label: string): string {
+  const c = (v: number) => Math.min(96, Math.max(4, v));
+  return `
+              <svg class="cmp-link" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                <line x1="${c(50 + you.x).toFixed(1)}" y1="${c(50 - you.y).toFixed(1)}" x2="${c(50 + them.x).toFixed(1)}" y2="${c(50 - them.y).toFixed(1)}"/>
+              </svg>
+              <div class="cmp-friend" style="${cmpPos(them)}"><span class="cmp-friend-orb"></span><span class="cmp-friend-label">${esc(label)}</span></div>`;
 }
 
 /** Adds landmark games and the player's top 3 matches to the compass once the game list has loaded. */
@@ -469,11 +493,169 @@ function fillCompass(profile: PlayerProfile, games: Game[], matches: Match[]) {
   if (near && nearest) near.textContent = `Your nearest landmark is ${nearest.l.game.name}. Numbered dots are your top 3 matches.`;
 }
 
-async function renderResults(code: string) {
+// ---------- Compare with a friend ----------
+
+interface Friend { code: string; name: string; profile: PlayerProfile }
+
+const NAME_KEY = 'questline.name';
+const savedName = () => { try { return localStorage.getItem(NAME_KEY) ?? ''; } catch { return ''; } };
+const rememberName = (name: string) => { try { if (name) localStorage.setItem(NAME_KEY, name); } catch { /* ignore */ } };
+const absolute = (hash: string) => `${location.origin}${location.pathname}${hash}`;
+
+/** A small form: optional name field and a button that shares or copies a link built from that name. */
+function nameForm(id: string, button: string, hint: string, hidden = false): string {
+  return `
+    <form class="vs-form" id="${id}"${hidden ? ' hidden' : ''}>
+      <label class="vs-field"><span>Your name <small>(optional)</small></span>
+        <input name="name" type="text" maxlength="${NAME_MAX}" autocomplete="nickname" placeholder="So they know it's you" value="${esc(savedName())}">
+      </label>
+      <button class="btn primary" type="submit">${esc(button)}</button>
+      <p class="vs-hint">${esc(hint)}</p>
+      <p class="share-status" aria-live="polite"></p>
+    </form>`;
+}
+
+function wireNameForm(form: HTMLFormElement | null, link: (name: string) => string, text: (name: string) => string) {
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = (form.elements.namedItem('name') as HTMLInputElement).value.trim();
+    rememberName(name);
+    void shareLink(absolute(link(name)), text(name), form.querySelector<HTMLElement>('.share-status')!);
+  });
+}
+
+/** One axis with two markers: you and your friend. */
+function vsAxisRow(r: AxisCompare, friendName: string): string {
+  const axis = AXES.find((a) => a.id === r.id)!;
+  return `
+        <li class="vs-axis" style="--h:${AXIS_HUE[r.id]}">
+          <span class="axis-name">${axisIcon(r.id)}${esc(axis.name)}</span>
+          <div class="vs-track" role="img" aria-label="${esc(`${axis.name}: you ${Math.round(r.mine)}% ${axis.right}, ${friendName} ${Math.round(r.theirs)}% ${axis.right}`)}">
+            <span class="vs-mark you" style="left:${r.mine.toFixed(1)}%"></span>
+            <span class="vs-mark friend" style="left:${r.theirs.toFixed(1)}%"></span>
+          </div>
+          <div class="vs-poles"><span>${esc(axis.left)}</span><span>${esc(axis.right)}</span></div>
+        </li>`;
+}
+
+/** The co-op check at the top of a comparison: compatibility, both titles, where you click and clash. */
+function compareSection(profile: PlayerProfile, friend: Friend): string {
+  const name = friend.name || 'your friend';
+  const Name = friend.name || 'Your friend';
+  const pct = compatibility(profile, friend.profile);
+  const v = verdict(pct);
+  const { click, clash } = clickAndClash(profile, friend.profile);
+  const you = compassPoint(profile.scores, profile.unanswered);
+  const them = compassPoint(friend.profile.scores, friend.profile.unanswered);
+  const player = (cls: string, tag: string, p: PlayerProfile, q: string) => `
+        <div class="vs-player ${cls}">
+          <span class="vs-tag">${esc(tag)}</span>
+          <strong>${esc(resultTitle(p.scores))}</strong>
+          <span class="vs-quad">${esc(q)} quadrant</span>
+        </div>`;
+  const list = (rows: AxisCompare[], empty: string) =>
+    rows.length ? `<ul class="vs-axes">${rows.map((r) => vsAxisRow(r, Name)).join('')}</ul>` : `<p class="vs-empty">${esc(empty)}</p>`;
+  return `
+      <section class="vs" id="vs-section" aria-labelledby="vs-heading">
+        <article class="vs-card">
+          <header class="vs-head">
+            <div class="vs-meter" style="--p:${pct}" role="img" aria-label="${pct}% co-op compatibility">
+              <strong>${pct}%</strong><span>co-op</span>
+            </div>
+            <div class="vs-head-text">
+              <span class="pill">Co-op compatibility</span>
+              <h2 id="vs-heading">You + ${esc(Name)}: ${esc(v.title)}</h2>
+              <p>${esc(v.line)}</p>
+            </div>
+          </header>
+          <div class="vs-players">
+            ${player('you', 'You', profile, quadrantOf(you).name)}
+            <span class="vs-plus" aria-hidden="true">+</span>
+            ${player('friend', Name, friend.profile, quadrantOf(them).name)}
+          </div>
+          <div class="vs-split">
+            <div><h3>Where you click</h3>${list(click, "You don't share a strong lean on any one axis.")}</div>
+            <div><h3>Where you clash</h3>${list(clash, 'No big disagreements. Nice.')}</div>
+          </div>
+          <h3>Games you'd both enjoy</h3>
+          <ol class="vs-games" id="vs-games"><li class="loading">Finding common ground…</li></ol>
+          <div class="vs-foot">
+            <p>Send this back so ${esc(name)} can see it too, from their side.</p>
+            ${nameForm('vs-send', `Send it to ${Name}`, `The link shows ${name} their results next to yours.`)}
+          </div>
+        </article>
+      </section>`;
+}
+
+function fillSharedGames(profile: PlayerProfile, friend: Friend, games: Game[], mine: Match[]) {
+  const list = app.querySelector('#vs-games');
+  if (!list) return;
+  const picks = sharedGames(mine, matchGames(friend.profile, games));
+  const Name = friend.name || 'Friend';
+  list.innerHTML = picks.map(({ game, mine: a, theirs: b }) => `
+        <li class="vs-game">
+          ${game.cover ? `<img src="${esc(game.cover)}" alt="" loading="lazy" width="90" height="120">` : '<div class="cover-missing" aria-hidden="true"></div>'}
+          <span class="game-name">${esc(game.name)}</span>
+          <span class="vs-both"><span class="you">You ${Math.round(a)}%</span><span class="friend">${esc(Name)} ${Math.round(b)}%</span></span>
+          ${gameLinkChip(game)}
+        </li>`).join('');
+}
+
+/** Landing page of an invite link: who is asking, then take the quiz or paste an earlier result. */
+function renderInvite(rest: string) {
   setKeys(null);
+  const { code, name } = parseInviteRoute(rest);
+  const decoded = decodeScores(code);
+  if (!decoded) { go('#/'); return; }
+  const Name = name || 'A friend';
+  const title = resultTitle(decoded.scores);
+  setTitle(`Compare with ${name || 'a friend'}`);
+  app.innerHTML = `
+    <main class="invite">
+      <article class="vs-card invite-card">
+        <p class="eyebrow"><span class="led" aria-hidden="true"></span>Co-op check</p>
+        <h1>${esc(Name)} wants to compare play styles</h1>
+        <p class="lead">${esc(Name)} is <strong>${esc(title)}</strong>. Take the quiz to see both of you on one gaming compass, your co-op compatibility, and the games you'd both enjoy.</p>
+        <div class="actions">
+          <button class="btn primary big" data-start="short">Quick quiz · ~5 min</button>
+          <button class="btn big" data-start="long">Full quiz · ~15 min</button>
+        </div>
+        <form class="vs-paste" id="vs-paste">
+          <label for="vs-paste-input">Already took the quiz? Paste your results link.</label>
+          <div class="vs-paste-row">
+            <input id="vs-paste-input" name="link" type="text" inputmode="url" placeholder="https://…#/r/…" autocomplete="off">
+            <button class="btn" type="submit">Compare</button>
+          </div>
+          <p class="share-status" aria-live="polite"></p>
+        </form>
+        <p class="vs-peek"><a href="#/r/${esc(code)}">Just show me ${esc(name ? `${name}'s` : 'their')} results</a></p>
+      </article>
+    </main>`;
+  app.querySelectorAll<HTMLElement>('[data-start]').forEach((b) => b.addEventListener('click', () => {
+    savePendingInvite(code, name);
+    go(QUIZZES[b.dataset.start as Mode].route);
+  }));
+  const paste = app.querySelector<HTMLFormElement>('#vs-paste')!;
+  paste.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const mine = codeFromLink((paste.elements.namedItem('link') as HTMLInputElement).value);
+    if (!mine || !decodeScores(mine)) {
+      paste.querySelector<HTMLElement>('.share-status')!.textContent = "That doesn't look like a Questline results link.";
+      return;
+    }
+    go(compareHash(mine, code, name));
+  });
+}
+
+async function renderResults(rest: string) {
+  setKeys(null);
+  const hashAtStart = location.hash;
+  const { code, vs } = parseResultsRoute(rest);
   const decoded = decodeScores(code);
   if (!decoded) { go('#/'); return; }
   const profile = decoded as PlayerProfile;
+  const theirs = vs && decodeScores(vs.code);
+  const friend: Friend | undefined = theirs ? { code: vs.code, name: vs.name, profile: theirs as PlayerProfile } : undefined;
   const title = resultTitle(profile.scores);
   setTitle(title);
   const ranked = strongestAxes(profile);
@@ -485,6 +667,7 @@ async function renderResults(code: string) {
 
   app.innerHTML = `
     <main class="results">
+      ${friend ? compareSection(profile, friend) : ''}
       <p class="eyebrow"><span class="led" aria-hidden="true"></span>Your result</p>
       <div class="result-grid">
         <article class="result-card">
@@ -504,9 +687,11 @@ async function renderResults(code: string) {
             <ul class="axes compact">${ranked.slice(0, 3).map((id) => axisRow(id, profile)).join('')}</ul>
             <div class="actions">
               <button class="btn primary" data-act="share">Share my results</button>
+              <button class="btn" data-act="compare" aria-expanded="false" aria-controls="vs-invite">Compare with a friend</button>
               <button class="btn" data-act="retake">Retake quiz</button>
             </div>
             <p class="share-status" aria-live="polite"></p>
+            ${nameForm('vs-invite', 'Send challenge link', 'Your friend takes the quiz, then you both see your dots on one compass, a co-op compatibility score and games you would both enjoy.', true)}
           </div>
         </article>
         <div class="side" id="favorites">
@@ -519,7 +704,7 @@ async function renderResults(code: string) {
         <p class="section-lead">What your top 50 matches say about how you play.</p>
         <ul class="facts" id="facts"><li class="fact loading">Digging through your matches…</li></ul>
       </section>
-      ${compassSection(profile)}
+      ${compassSection(profile, friend)}
       <section>
         <h2>All 12 axes</h2>
         <p class="section-lead">Where you land on every dimension of play, from 0 to 100% toward each side.</p>
@@ -545,11 +730,24 @@ async function renderResults(code: string) {
     clearState(mode);
     go(QUIZZES[mode].route);
   });
-  app.querySelector('[data-act=share]')!.addEventListener('click', () => share(title));
+  app.querySelector('[data-act=share]')!.addEventListener('click', () =>
+    shareLink(absolute(`#/r/${code}`), `I'm ${title} on Questline. What kind of player are you?`, app.querySelector<HTMLElement>('.result-body > .share-status')!));
+  const invite = app.querySelector<HTMLFormElement>('#vs-invite')!;
+  const compareBtn = app.querySelector<HTMLButtonElement>('[data-act=compare]')!;
+  compareBtn.addEventListener('click', () => {
+    invite.hidden = !invite.hidden;
+    compareBtn.setAttribute('aria-expanded', String(!invite.hidden));
+    if (!invite.hidden) invite.querySelector('input')?.focus();
+  });
+  wireNameForm(invite, (name) => inviteHash(code, name), (name) => `${name || 'I'} got ${title} on Questline. Take the quiz and see how well we'd play together.`);
+  if (friend) {
+    wireNameForm(app.querySelector<HTMLFormElement>('#vs-send'), (name) => compareHash(friend.code, code, name),
+      (name) => `${name ? `${name} took` : 'I took'} the Questline quiz too. Here's how our play styles compare.`);
+  }
 
   try {
     const games = await loadGames();
-    if (location.hash !== `#/r/${code}`) return; // navigated away
+    if (location.hash !== hashAtStart) return; // navigated away
     const matches = matchGames(profile, games);
     const fav = favorites(matches);
     app.querySelector('#favorites')!.innerHTML = [
@@ -561,6 +759,7 @@ async function renderResults(code: string) {
         : '<article class="side-card"><div class="side-body"><div class="pills"><span class="pill">Favorite genre</span></div><h3>A bit of everything</h3></div></article>',
     ].join('');
     fillCompass(profile, games, matches);
+    if (friend) fillSharedGames(profile, friend, games, matches);
     const facts = funFacts(matches, (profile as PlayerProfile & { traits?: FactTraits }).traits ?? {});
     if (facts.length) app.querySelector('#facts')!.innerHTML = facts.map(factTile).join('');
     else app.querySelector('#facts-section')!.remove();
@@ -581,6 +780,7 @@ async function renderResults(code: string) {
     app.querySelector('#games')!.innerHTML = '<li class="loading">Could not load the game list. Check your connection and reload.</li>';
     app.querySelector('#favorites')!.innerHTML = '';
     app.querySelector('#facts-section')?.remove();
+    app.querySelector('#vs-games')?.remove();
   }
 }
 
@@ -600,10 +800,8 @@ function gameLinkChip(game: Game): string {
           </a>`;
 }
 
-async function share(title: string) {
-  const url = location.href;
-  const status = app.querySelector<HTMLElement>('.share-status')!;
-  const text = `I'm ${title} on Questline. What kind of player are you?`;
+async function shareLink(url: string, text: string, status: HTMLElement) {
+  status.textContent = '';
   try {
     if (navigator.share) {
       await navigator.share({ title: 'Questline', text, url });
@@ -660,10 +858,11 @@ darkQuery.addEventListener('change', (e) => {
 function render() {
   const hash = location.hash || '#/';
   window.scrollTo(0, 0);
-  document.body.dataset.page = hash.startsWith('#/quiz') ? 'quiz' : hash.startsWith('#/r/') ? 'results' : 'home';
+  document.body.dataset.page = hash.startsWith('#/quiz') ? 'quiz' : hash.startsWith('#/r/') ? 'results' : hash.startsWith('#/vs/') ? 'invite' : 'home';
   if (hash === '#/quiz') renderQuiz('short');
   else if (hash === '#/quiz/long') renderQuiz('long');
   else if (hash.startsWith('#/r/')) void renderResults(hash.slice(4));
+  else if (hash.startsWith('#/vs/')) renderInvite(hash.slice(5));
   else renderHome();
 }
 
