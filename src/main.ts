@@ -14,6 +14,7 @@ import { keepQuestMap, questMap, walkHero } from './questMap';
 import { compassPath, liveCompass, updateLiveCompass } from './liveCompass';
 import { TRAIT_IDS } from './data/traits';
 import { compassPoint, findLandmarks, isCentrist, quadrantOf, sideLabel, QUADRANTS, type CompassPoint } from './compass';
+import { ARCHETYPES, rankArchetypes, type Archetype } from './data/archetypes';
 import type { AnswerValue, AxisId, Game } from './types';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -419,6 +420,8 @@ function compassSection(profile: PlayerProfile): string {
   const centrist = isCentrist(you);
   const xText = sideLabel(you.x, 'Chill', 'Hardcore');
   const yText = sideLabel(you.y, 'Sandbox', 'Authored');
+  const ranked = rankArchetypes(profile.scores, profile.unanswered);
+  const closest = ranked[0];
   const quads = (['storybook', 'gauntlet', 'homestead', 'battleground'] as const).map((id) => `
         <div class="cmp-q cmp-${id}${id === q.id ? ' mine' : ''}"><span class="cmp-q-name">${esc(QUADRANTS[id].name)}</span></div>`).join('');
   return `
@@ -427,12 +430,13 @@ function compassSection(profile: PlayerProfile): string {
         <p class="section-lead">Like a political compass, but for play. Left to right is how much friction you want. Top to bottom is who runs the show: the designer or you.</p>
         <div class="cmp-wrap">
           <figure class="cmp">
-            <div class="cmp-plane" role="img" aria-label="${esc(`Gaming compass: you are ${xText} and ${yText}, in the ${q.name} quadrant`)}">
+            <div class="cmp-plane hide-refs" role="img" aria-label="${esc(`Gaming compass: you are ${xText} and ${yText}, in the ${q.name} quadrant`)}">
               ${quads}
               <span class="cmp-axis cmp-top">Authored</span>
               <span class="cmp-axis cmp-bottom">Sandbox</span>
               <span class="cmp-axis cmp-left">Chill</span>
               <span class="cmp-axis cmp-right">Hardcore</span>
+              <ul class="cmp-archs" aria-hidden="true">${ARCHETYPES.map((a) => archMarker(a, a.id === closest.archetype.id)).join('')}</ul>
               <ul class="cmp-dots" id="cmp-dots" aria-hidden="true"></ul>
               <div class="cmp-you" style="${cmpPos(you)}"><span class="cmp-you-orb"></span><span class="cmp-you-label">You</span></div>
             </div>
@@ -450,12 +454,78 @@ function compassSection(profile: PlayerProfile): string {
               <ul class="cmp-legend">
                 <li><span class="cmp-key you"></span>You</li>
                 <li><span class="cmp-key match"></span>Your top 3 games</li>
-                <li><span class="cmp-key ref"></span>Well-known games</li>
+                <li><button class="cmp-toggle" type="button" data-layer="archs" aria-pressed="true"><span class="cmp-key arch"></span>Gamer archetypes</button></li>
+                <li><button class="cmp-toggle" type="button" data-layer="refs" aria-pressed="false"><span class="cmp-key ref"></span>Well-known games</button></li>
               </ul>
             </div>
           </article>
+          ${archetypeCard(ranked)}
         </div>
       </section>`;
+}
+
+const archHue = (a: Archetype) => AXIS_HUE[a.icon.axis];
+const archIcon = (a: Archetype, className?: string) => titleIcon(POLE_ICONS[a.icon.axis][a.icon.pole], className);
+
+/** One gamer archetype on the compass; the player's closest one is highlighted. */
+function archMarker(a: Archetype, near: boolean): string {
+  return `<li class="cmp-arch${near ? ' near' : ''}${a.flip ? ' flip' : ''}" style="${cmpPos(compassPoint(a.scores))};--h:${archHue(a)}">`
+    + `<span class="cmp-arch-orb">${archIcon(a, 'cmp-arch-icon')}</span><span class="cmp-label">${esc(a.short)}</span></li>`;
+}
+
+/** The player's closest gamer archetype, with the next two runners-up. */
+function archetypeCard(ranked: ReturnType<typeof rankArchetypes>): string {
+  const [{ archetype: a, match }, ...rest] = ranked;
+  const others = rest.slice(0, 2).map((r) => `${esc(r.archetype.name)} <b>${Math.round(r.match)}%</b>`).join(' · ');
+  return `
+          <article class="side-card arch-card" style="--h:${archHue(a)}">
+            <div class="side-body">
+              <div class="arch-main">
+                <div class="arch-head">
+                  <span class="arch-orb">${archIcon(a)}</span>
+                  <div class="arch-title">
+                    <span class="pill">Closest gamer archetype</span>
+                    <h3>${esc(a.name)}</h3>
+                  </div>
+                  <span class="arch-pct">${Math.round(match)}%<small>match</small></span>
+                </div>
+                <p class="arch-blurb">${esc(a.blurb)}</p>
+                <p class="arch-more">Also close: ${others}</p>
+              </div>
+              <div class="arch-favs">
+                <h4>Their go-to games</h4>
+                <ul class="arch-games" id="arch-games">${a.games.map((n) => `<li><span class="arch-game-name">${esc(n)}</span></li>`).join('')}</ul>
+              </div>
+            </div>
+          </article>`;
+}
+
+/** Switches the compass between gamer archetypes and well-known games (one at a time, so labels don't collide). */
+function wireCompassToggles() {
+  const plane = app.querySelector('.cmp-plane');
+  const btns = Array.from(app.querySelectorAll<HTMLButtonElement>('.cmp-toggle'));
+  for (const btn of btns) btn.addEventListener('click', () => {
+    for (const b of btns) {
+      const on = b === btn;
+      b.setAttribute('aria-pressed', String(on));
+      plane?.classList.toggle(`hide-${b.dataset.layer}`, !on);
+    }
+  });
+}
+
+/** Swaps the closest archetype's game names for cover thumbnails once the game list has loaded. */
+function fillArchetypeGames(profile: PlayerProfile, games: Game[]) {
+  const list = app.querySelector('#arch-games');
+  if (!list) return;
+  const a = rankArchetypes(profile.scores, profile.unanswered)[0].archetype;
+  list.innerHTML = a.games.map((name) => {
+    let best: Game | undefined;
+    for (const g of games) if (g.name === name && (!best || g.ratingCount > best.ratingCount)) best = g;
+    const cover = best?.cover
+      ? `<img src="${esc(best.cover)}" alt="" loading="lazy" width="60" height="80">`
+      : '<span class="cover-missing" aria-hidden="true"></span>';
+    return `<li>${cover}<span class="arch-game-name">${esc(name)}</span></li>`;
+  }).join('');
 }
 
 /** Adds landmark games and the player's top 3 matches to the compass once the game list has loaded. */
@@ -474,7 +544,7 @@ function fillCompass(profile: PlayerProfile, games: Game[], matches: Match[]) {
     .map((l) => ({ l, d: Math.hypot(l.point.x - you.x, l.point.y - you.y) }))
     .sort((a, b) => a.d - b.d)[0];
   const near = app.querySelector('#cmp-near');
-  if (near && nearest) near.textContent = `Your nearest landmark is ${nearest.l.game.name}. Numbered dots are your top 3 matches.`;
+  if (near && nearest) near.textContent = `Your nearest landmark game is ${nearest.l.game.name}. Numbered dots are your top 3 matches.`;
 }
 
 async function renderResults(code: string) {
@@ -554,6 +624,7 @@ async function renderResults(code: string) {
     go(QUIZZES[mode].route);
   });
   app.querySelector('[data-act=share]')!.addEventListener('click', () => share(title));
+  wireCompassToggles();
 
   try {
     const games = await loadGames();
@@ -569,6 +640,7 @@ async function renderResults(code: string) {
         : '<article class="side-card"><div class="side-body"><div class="pills"><span class="pill">Favorite genre</span></div><h3>A bit of everything</h3></div></article>',
     ].join('');
     fillCompass(profile, games, matches);
+    fillArchetypeGames(profile, games);
     const facts = funFacts(matches, (profile as PlayerProfile & { traits?: FactTraits }).traits ?? {});
     if (facts.length) app.querySelector('#facts')!.innerHTML = facts.map(factTile).join('');
     else app.querySelector('#facts-section')!.remove();
