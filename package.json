@@ -12,6 +12,7 @@
     "fetch-extras": "tsx scripts/fetch-extras.ts",
     "fetch-art": "tsx scripts/fetch-art.ts",
     "fetch-links": "tsx scripts/fetch-links.ts",
+    "fetch-launch": "tsx scripts/fetch-launch.ts",
     "apply-overrides": "tsx scripts/apply-overrides.ts",
     "eval-personas": "tsx scripts/eval-personas.ts"
   },
