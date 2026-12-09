@@ -3,7 +3,9 @@ import type { Match } from './scoring';
 import type { Game, PlatformInfo } from './types';
 
 const PLATFORMS = PLATFORM_TABLE as unknown as Record<string, PlatformInfo>;
-const PC_IDS = new Set([6 /* Windows */, 14 /* Mac */, 3 /* Linux */]);
+const PC_IDS = new Set([6 /* Windows */, 14 /* Mac */, 3 /* Linux */, 13 /* DOS */]);
+/** PC VR runtimes: a game also listed on these is still a PC game. */
+const PC_VR_IDS = new Set([161 /* Windows Mixed Reality */, 162 /* Oculus VR */, 163 /* SteamVR */, 385 /* Oculus Rift */]);
 const PC_TYPES = new Set([4 /* operating system */, 6 /* computer */]);
 
 export interface FunFact {
@@ -22,6 +24,20 @@ const isConsole = (id: number) => {
   return !!p && p.generation !== null && !PC_TYPES.has(p.type ?? -1) && !PC_IDS.has(id);
 };
 const platformName = (id: number) => (PC_IDS.has(id) ? 'PC' : info(id)?.name ?? 'Unknown');
+const pcOnly = (ids: number[]) => ids.some((id) => PC_IDS.has(id)) && ids.every((id) => PC_IDS.has(id) || PC_VR_IDS.has(id));
+
+/** The platforms a game launched on, without later ports and re-releases (older data: every platform). */
+export const launchPlatforms = (game: Game): number[] => (game.launch?.length ? game.launch : game.platforms ?? []);
+
+/**
+ * Where a game is "from": PC when it launched PC-only or is still PC-only, else the non-PC platforms it
+ * launched on (a multiplatform launch on PC and consoles counts for the consoles).
+ */
+export function homePlatforms(game: Game): string[] {
+  const launch = launchPlatforms(game);
+  if (pcOnly(launch) || pcOnly(game.platforms ?? [])) return ['PC'];
+  return [...new Set(launch.filter((id) => !PC_IDS.has(id) && !PC_VR_IDS.has(id)).map(platformName))];
+}
 
 export function ordinal(n: number): string {
   const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
@@ -60,26 +76,30 @@ export function funFacts(matches: Match[], traits: FactTraits = {}, topN = 50): 
   const facts: FunFact[] = [];
   const withPlatforms = top.filter((m) => (m.game.platforms ?? []).length > 0);
 
-  // Platform: where most of the top matches can be played (PC variants count once).
-  const platformCounts = countBy(withPlatforms.flatMap((m) => [...new Set((m.game.platforms ?? []).map(platformName))]));
+  // Platform: where most of the top matches come from (PC only for PC exclusives, see homePlatforms).
+  const platformCounts = countBy(withPlatforms.flatMap((m) => homePlatforms(m.game)));
   if (platformCounts[0]) {
     const [name, count] = platformCounts[0];
-    facts.push({ id: 'platform', label: 'Your games live on', value: name, detail: `${count} of your top ${n} matches are playable here.` });
+    const detail = name === 'PC'
+      ? `${count} of your top ${n} matches launched only on PC or are still PC-only.`
+      : `${count} of your top ${n} matches launched on it.`;
+    facts.push({ id: 'platform', label: 'Your games come from', value: name, detail });
   }
 
-  // Best console, for players whose top platform is PC (otherwise it would repeat).
+  // Best console, for players whose top platform is PC (otherwise it would repeat). Counts where the games can be played today.
   const consoleCounts = countBy(withPlatforms.flatMap((m) => (m.game.platforms ?? []).filter(isConsole).map(platformName)));
   if (consoleCounts[0] && consoleCounts[0][0] !== platformCounts[0]?.[0]) {
     const [name, count] = consoleCounts[0];
     facts.push({ id: 'console', label: 'Best console for you', value: name, detail: `${count} of your top ${n} are on it, the most of any console.` });
   }
 
-  // Console generation: the one most of the top matches appeared on.
-  const genCounts = countBy(withPlatforms.flatMap((m) => [...new Set((m.game.platforms ?? []).filter(isConsole).map((id) => info(id)!.generation!))]));
+  // Console generation: the one most of the top matches launched in. Later ports and remasters on newer consoles don't count.
+  const launchConsoles = (m: Match) => launchPlatforms(m.game).filter(isConsole);
+  const genCounts = countBy(withPlatforms.flatMap((m) => [...new Set(launchConsoles(m).map((id) => info(id)!.generation!))]));
   if (genCounts[0]) {
     const [gen, count] = genCounts[0];
-    const examples = consoleCounts.map(([name]) => name).filter((name) => withPlatforms.some((m) => (m.game.platforms ?? []).some((id) => isConsole(id) && platformName(id) === name && info(id)!.generation === gen))).slice(0, 3);
-    facts.push({ id: 'generation', label: 'Your console generation', value: `${ordinal(gen)} gen`, detail: `${count} of your top ${n} are on its consoles${examples.length ? `, like ${examples.join(', ')}` : ''}.` });
+    const examples = countBy(withPlatforms.flatMap((m) => launchConsoles(m).filter((id) => info(id)!.generation === gen).map(platformName))).map(([name]) => name).slice(0, 3);
+    facts.push({ id: 'generation', label: 'Your console generation', value: `${ordinal(gen)} gen`, detail: `${count} of your top ${n} launched on its consoles${examples.length ? `, like ${examples.join(', ')}` : ''}.` });
   }
 
   // Input: from the long quiz answer when there is one, else inferred from the matches.

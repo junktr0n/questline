@@ -66,6 +66,8 @@ export interface Game {
   genres: string[];
   /** IGDB platform ids (see src/data/platforms.json). */
   platforms?: number[];
+  /** The platforms it launched on, without later ports and re-releases (subset of platforms). */
+  launch?: number[];
   series: string | null;
   ratingCount: number;
   /** Where to buy the game, or read about it when it is no longer sold. */
