@@ -6,7 +6,7 @@ const run = (x: number, v: number, target: number, seconds: number) => {
   return [x, v];
 };
 
-describe('hero walk spring', () => {
+describe('minimap orb spring', () => {
   it('settles on the target without overshooting', () => {
     let x = 0, v = 0, max = 0;
     for (let i = 0; i < 120; i++) { [x, v] = springStep(x, v, 10, 1 / 60); max = Math.max(max, x); }

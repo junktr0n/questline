@@ -10,7 +10,7 @@ import { funFacts, type FactTraits, type FunFact } from './funFacts';
 import { decodeScores, encodeScores } from './share';
 import { interleave } from './quizOrder';
 import { linkLabel, safeLinkUrl } from './gameLink';
-import { keepQuestMap, questMap, walkHero } from './questMap';
+import { glideOrb, keepQuestMap, questMap } from './questMap';
 import { compassPath, liveCompass, updateLiveCompass } from './liveCompass';
 import { TRAIT_IDS } from './data/traits';
 import { compassPoint, findLandmarks, isCentrist, quadrantOf, sideLabel, QUADRANTS, type CompassPoint } from './compass';
@@ -235,7 +235,7 @@ function renderQuiz(mode: Mode) {
   if (state.index >= ORDER.length) state.index = ORDER.length - 1;
   const q = ORDER[state.index];
   const current = state.answers[q.id];
-  // Hero position: the start of the road on question 1, the castle on the last question.
+  // Orb position: the village on question 1, the castle on the last question.
   const mapPct = Math.round((state.index / Math.max(1, ORDER.length - 1)) * 100);
   setTitle(`Question ${state.index + 1}`);
 
@@ -268,7 +268,7 @@ function renderQuiz(mode: Mode) {
     </main>`;
 
   keepQuestMap(app, previousMap, mode);
-  walkHero(app, mode, mapPct);
+  glideOrb(app, mode, mapPct);
   updateLiveCompass(app, previousCompass, mode, compassPath(QUIZZES[mode].questions, ORDER, state.answers, state.index));
 
   const answer = (value: AnswerValue) => {
