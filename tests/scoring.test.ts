@@ -64,8 +64,32 @@ describe('matchGames and favorites', () => {
     expect(ranked.at(-1)).toBe('Horror Shooter');
   });
   it('picks favorite genre and series from top matches', () => {
-    const fav = favorites(matchGames(profile, games), 2);
+    const fav = favorites(matchGames(profile, games), 2, 2);
     expect({ genre: fav.genre, series: fav.series }).toEqual({ genre: 'Simulator', series: 'Farm' });
     expect(fav.seriesGames.map((m) => m.game.series)).toEqual(['Farm', 'Farm']);
+  });
+});
+
+describe('favorite genre scaling', () => {
+  const m = (name: string, genres: string[], match = 80) => ({ game: game(name, {}, genres), match });
+  // A library of 20, best match first: Adventure is on 16 games (80%), Puzzle on 4 (20%).
+  const library = [
+    m('Adv 0', ['Adventure'], 95),
+    ...Array.from({ length: 4 }, (_, i) => m(`AdvPuz ${i}`, ['Adventure', 'Puzzle'], 90 - i)),
+    ...Array.from({ length: 11 }, (_, i) => m(`Adv ${i + 1}`, ['Adventure'], 80 - i)),
+    ...Array.from({ length: 4 }, (_, i) => m(`Other ${i}`, ['Racing'], 10)),
+  ];
+  it('divides by how common a genre is, so broad genres do not always win', () => {
+    // Top 5: Adventure on all 5 but common; Puzzle on 4 and rare, so Puzzle wins despite the lower raw total.
+    const fav = favorites(library, 5);
+    expect(fav.genre).toBe('Puzzle');
+    expect(fav.genreGames).toHaveLength(4);
+  });
+  it('only counts genres with at least 3 games in the top matches', () => {
+    // Top 3 holds 2 Puzzle games, so Puzzle does not qualify and Adventure wins.
+    expect(favorites(library, 3).genre).toBe('Adventure');
+  });
+  it('returns no genre when none has 3 games in the top matches', () => {
+    expect(favorites(library, 2).genre).toBeNull();
   });
 });

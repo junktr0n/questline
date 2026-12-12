@@ -156,29 +156,44 @@ export interface Favorites {
   seriesGames: Match[];
 }
 
-/** Sum match % by genre / series over the top matches; a series needs at least 2 games there. */
-export function favorites(matches: Match[], topN = 50): Favorites {
+/** A genre needs at least this many games in the top matches to be the favorite. */
+const MIN_GENRE_GAMES = 3;
+
+/**
+ * Favorite genre and series from the top matches.
+ * Genre: sum the match % of the top games listed under each genre, then divide by that genre's share
+ * of the whole library (`matches` holds every game), so broad genres like Adventure don't win every time.
+ * Only genres with at least 3 games in the top matches count.
+ * Series: the highest summed match %, counting a series only if at least 2 of its games are in the top matches.
+ */
+export function favorites(matches: Match[], topN = 50, minGenreGames = MIN_GENRE_GAMES): Favorites {
   const top = matches.slice(0, topN);
-  const genreTotals = new Map<string, number>();
+  const libraryCounts = new Map<string, number>();
+  for (const { game } of matches) for (const g of game.genres) libraryCounts.set(g, (libraryCounts.get(g) ?? 0) + 1);
+
+  const genreTotals = new Map<string, { total: number; count: number }>();
   const seriesTotals = new Map<string, { total: number; count: number }>();
+  const add = (map: Map<string, { total: number; count: number }>, key: string, match: number) => {
+    const t = map.get(key) ?? { total: 0, count: 0 };
+    t.total += match;
+    t.count += 1;
+    map.set(key, t);
+  };
 
   for (const { game, match } of top) {
-    for (const genre of game.genres) genreTotals.set(genre, (genreTotals.get(genre) ?? 0) + match);
-    if (game.series) {
-      const s = seriesTotals.get(game.series) ?? { total: 0, count: 0 };
-      s.total += match;
-      s.count += 1;
-      seriesTotals.set(game.series, s);
-    }
+    for (const genre of game.genres) add(genreTotals, genre, match);
+    if (game.series) add(seriesTotals, game.series, match);
   }
 
-  const best = <T>(entries: [string, T][], value: (t: T) => number) =>
-    entries.sort((a, b) => value(b[1]) - value(a[1]))[0]?.[0] ?? null;
+  const best = (entries: [string, number][]) => entries.sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
-  const genre = best([...genreTotals.entries()], (t) => t);
+  const genre = best(
+    [...genreTotals.entries()]
+      .filter(([, t]) => t.count >= minGenreGames)
+      .map(([name, t]): [string, number] => [name, t.total / ((libraryCounts.get(name) ?? 1) / matches.length)]),
+  );
   const series = best(
-    [...seriesTotals.entries()].filter(([, s]) => s.count >= 2),
-    (s) => s.total,
+    [...seriesTotals.entries()].filter(([, t]) => t.count >= 2).map(([name, t]): [string, number] => [name, t.total]),
   );
   return {
     genre,
