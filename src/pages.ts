@@ -9,6 +9,7 @@ import {
   browse, decades, EMPTY_QUERY, genreFit, genreSlug, genreStats, libraryAverage, parseQuery, PLATFORM_FAMILIES,
   queryString, similarGames, SORTS, type BrowseQuery, type GenreStats,
 } from './library';
+import { tipAttrs } from './compassTips';
 import { AXIS_HUE, archHue, archIcon, archMarker, axisRow, cmpPos, esc, gameLinkChip, IMG } from './ui';
 import platformsJson from './data/platforms.json';
 import type { AxisId, AxisScores, Game, PlatformInfo } from './types';
@@ -99,7 +100,7 @@ function quadrants(mine?: QuadrantId): string {
 function compassPlane(label: string, inner: string, mine?: QuadrantId): string {
   return `
           <figure class="cmp">
-            <div class="cmp-plane" role="img" aria-label="${esc(label)}">
+            <div class="cmp-plane" role="group" aria-label="${esc(label)}">
               ${quadrants(mine)}
               <span class="cmp-axis cmp-top">Authored</span>
               <span class="cmp-axis cmp-bottom">Sandbox</span>
@@ -178,7 +179,7 @@ export function renderTypes(ctx: PageContext) {
         <p class="section-lead">Like a political compass, but for play. Left to right is how much friction you want. Top to bottom is who runs the show: the designer or you.</p>
         <div class="cmp-wrap">
           ${compassPlane(you ? `Gaming compass with the 12 gamer archetypes and you in the ${quadrantOf(you).name} quadrant` : 'Gaming compass with the 12 gamer archetypes', `
-              <ul class="cmp-archs" aria-hidden="true">${ARCHETYPES.map((a) => archMarker(a, a.id === closest?.id)).join('')}</ul>
+              <ul class="cmp-archs">${ARCHETYPES.map((a) => archMarker(a, a.id === closest?.id)).join('')}</ul>
               ${you ? youDot(you) : ''}`, you ? quadrantOf(you).id : undefined)}
           <article class="side-card">
             <div class="side-body">
@@ -189,6 +190,7 @@ export function renderTypes(ctx: PageContext) {
                 <div><dt>Sandbox ↔ Authored</dt><dd>Control</dd><span>Story pulls you up. Freedom, Replay and Modding pull you down.</span></div>
               </dl>
               <p>Every game in the library has a spot too, worked out the same way from its own 12-axis profile.</p>
+              <p class="fine cmp-hint">Hover or tap an archetype on the map to see why it sits there.</p>
               <ul class="quad-share" id="quad-share">${QUAD_IDS.map((id) => `<li class="cmp-${id}"><span>${esc(QUADRANTS[id].name)}</span><span class="qs-bar"><i style="width:0%"></i></span><b>…</b></li>`).join('')}</ul>
               <p class="fine">Share of the 5,000 games in each quadrant.</p>
             </div>
@@ -771,7 +773,7 @@ export function renderGame(ctx: PageContext, slug: string) {
             <div class="side-body">
               <div class="pills"><span class="pill">On the compass</span><span class="pill sub">${esc(q.name)}</span></div>
               ${compassPlane(`${g.name} sits in the ${q.name} quadrant`, `
-                <ul class="cmp-dots" aria-hidden="true"><li class="cmp-match" style="${cmpPos(p)}"><span class="cmp-dot">●</span></li></ul>
+                <ul class="cmp-dots"><li class="cmp-match" style="${cmpPos(p)}"${tipAttrs(g.name, g.axes, 'This game')}><span class="cmp-dot">●</span></li></ul>
                 ${you ? youDot(you) : ''}`, q.id)}
               <p>${esc(q.blurb.replace(/^You (like|want)/, 'For players who $1'))}</p>
               <p>Closest gamer archetype: <a href="#/types"><b>${esc(arch.archetype.name)}</b></a>.</p>
