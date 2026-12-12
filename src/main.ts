@@ -193,11 +193,27 @@ function renderHome() {
       </section>
 
       <section class="steps wrap" aria-labelledby="steps-heading">
-        <h2 id="steps-heading">How it works</h2>
+        <header class="section-head">
+          <p class="kicker">How it works</p>
+          <h2 id="steps-heading">Three steps. About five minutes.</h2>
+          <p class="section-lead">No account, no email. Just how you like to play.</p>
+        </header>
         <ol class="step-list">
-          <li><span class="step-num orb o-green">1</span><h3>Answer honestly</h3><p>Agree or disagree with ${shortN} or ${longN} statements about story, challenge, pace, mood and more. Skip any you're unsure about.</p></li>
-          <li><span class="step-num orb o-blue">2</span><h3>See your profile</h3><p>Find out where you land on 12 axes of play style, plus your title, favorite genre and favorite series.</p></li>
-          <li><span class="step-num orb o-amber">3</span><h3>Get your games</h3><p>We rank 5,000 games against your profile and show your top 20 matches. Share the link with friends.</p></li>
+          <li>
+            <div class="step-top"><span class="step-num orb o-green">1</span><span class="step-meta">${shortN} or ${longN} statements</span></div>
+            <h3>Answer</h3>
+            <p>Agree or disagree with short statements about story, challenge, pace and mood. Not sure? Skip it.</p>
+          </li>
+          <li>
+            <div class="step-top"><span class="step-num orb o-blue">2</span><span class="step-meta">12 axes</span></div>
+            <h3>Get your profile</h3>
+            <p>See where you land from solo to social and cozy to brutal. Your two strongest leans become your title.</p>
+          </li>
+          <li>
+            <div class="step-top"><span class="step-num orb o-amber">3</span><span class="step-meta">Top 20 of 5,000</span></div>
+            <h3>Get your games</h3>
+            <p>We score 5,000 games against your profile and rank the best fits, with your favorite genre and series.</p>
+          </li>
         </ol>
       </section>
 
@@ -209,14 +225,23 @@ function renderHome() {
         </ul>
       </section>
 
-      <section class="cta wrap">
+      <section class="cta wrap" aria-labelledby="cta-heading">
         <div class="cta-card">
-          <h2>Ready to find your title?</h2>
-          <p>The quick quiz takes about 5 minutes. No sign-up.</p>
-          <div class="actions">
-            <button class="btn primary big" data-start="short">${isResuming('short') ? 'Continue quick quiz' : 'Take the quick quiz'}</button>
-            <button class="btn big" data-start="long">${isResuming('long') ? 'Continue full quiz' : `Full quiz (${longN})`}</button>
+          <div class="cta-copy">
+            <p class="kicker">Free · No sign-up</p>
+            <h2 id="cta-heading">Find the games made for how you play.</h2>
+            <p>Start with the quick quiz for your title and top matches. Want sharper results? Go for the full ${longN}.</p>
+            <div class="actions">
+              <button class="btn primary big" data-start="short">${isResuming('short') ? 'Continue quick quiz' : 'Start the quick quiz'}</button>
+              <button class="btn big" data-start="long">${isResuming('long') ? 'Continue full quiz' : `Full quiz · ${longN}`}</button>
+            </div>
           </div>
+          <ul class="cta-perks">
+            <li><span class="orb o-green" aria-hidden="true">✓</span><span><b>Your player title</b>Built from your two strongest leans</span></li>
+            <li><span class="orb o-blue" aria-hidden="true">✓</span><span><b>A 12-axis profile</b>Plus your spot on the gaming compass</span></li>
+            <li><span class="orb o-amber" aria-hidden="true">✓</span><span><b>Your top 20 games</b>With a link to buy or read up on each</span></li>
+            <li><span class="orb o-pink" aria-hidden="true">✓</span><span><b>A card to share</b>Then challenge a friend to compare</span></li>
+          </ul>
         </div>
       </section>
 
