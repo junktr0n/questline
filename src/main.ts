@@ -805,7 +805,7 @@ async function renderResults(rest: string) {
         <ol class="how-list">
           <li><span class="how-num">01</span><h3>Your answers</h3><p>Each statement nudges you toward one side of one or more axes. Skipped statements don't count.</p></li>
           <li><span class="how-num">02</span><h3>12 axes</h3><p>Your two strongest leans name your player type. The rest shape which games fit you.</p></li>
-          <li><span class="how-num">03</span><h3>5,000 games</h3><p>Every game has its own 12-axis profile. We rank them by how close they sit to yours, then find the genre and series that show up most.</p></li>
+          <li><span class="how-num">03</span><h3>5,000 games</h3><p>Every game has its own 12-axis profile. We rank them by how close they sit to yours, then find the series that shows up most, and the genre that shows up far more than its usual share.</p></li>
         </ol>
       </section>
       <footer class="credits">Game data and images from <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>.</footer>
