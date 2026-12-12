@@ -3,13 +3,12 @@ import { AXES } from './data/axes';
 import { LONG_QUIZ, SHORT_QUIZ } from './data/questions';
 import { FALLBACK_SHOWCASE, SHOWCASE_COUNT, pickShowcase, type ShowcaseGame } from './data/showcase';
 import { ALL_ROUNDER, showcaseTitles, type ShowcaseTitle } from './data/titles';
-import { favorites, leanStrength, matchGames, resultDescription, resultTitle, scoreAnswers, strongestAxes, titleParts, type Answers, type Match, type PlayerProfile } from './scoring';
+import { favorites, matchGames, resultDescription, resultTitle, scoreAnswers, strongestAxes, titleParts, type Answers, type Match, type PlayerProfile } from './scoring';
 import { axisIcon } from './data/axisIcons';
 import { ALL_ROUNDER_ICON, POLE_ICONS, titleIcon } from './data/titleIcons';
 import { funFacts, type FactTraits, type FunFact } from './funFacts';
 import { decodeScores, encodeScores } from './share';
 import { interleave } from './quizOrder';
-import { linkLabel, safeLinkUrl } from './gameLink';
 import { glideOrb, keepQuestMap, questMap } from './questMap';
 import { compassPath, liveCompass, updateLiveCompass } from './liveCompass';
 import { TRAIT_IDS } from './data/traits';
@@ -18,8 +17,11 @@ import { openCardDialog } from './cardDialog';
 import { mountExampleCards } from './exampleCards';
 import type { CardData } from './shareCard';
 import { clickAndClash, codeFromLink, compareHash, compatibility, inviteHash, parseInviteRoute, parseResultsRoute, peekPendingInvite, savePendingInvite, sharedGames, takePendingInvite, verdict, NAME_MAX, type AxisCompare } from './compare';
-import { ARCHETYPES, rankArchetypes, type Archetype } from './data/archetypes';
+import { ARCHETYPES, rankArchetypes } from './data/archetypes';
 import type { AnswerValue, AxisId, Game } from './types';
+import { saveLastResult } from './lastResult';
+import { renderBrowse, renderGame, renderGenre, renderGenres, renderTypes, type PageContext } from './pages';
+import { AXIS_HUE, archHue, archIcon, archMarker, artUrl, axisRow, cmpPos, esc, gameLinkChip, pctText } from './ui';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 
@@ -82,9 +84,6 @@ const CHOICES: { value: AnswerValue; label: string; key: string }[] = [
 
 // ---------- Helpers ----------
 
-const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-
 function go(hash: string) {
   if (location.hash === hash) render();
   else location.hash = hash;
@@ -102,12 +101,6 @@ function setTitle(text: string) {
 }
 
 // ---------- Views ----------
-
-/** Hue per axis, used to color the title chips. */
-const AXIS_HUE: Record<AxisId, number> = {
-  social: 200, rivalry: 0, narrative: 280, freedom: 150, challenge: 20, art: 320,
-  commitment: 45, pace: 185, replay: 255, modding: 95, setting: 230, mood: 340,
-};
 
 function titleChip(t: ShowcaseTitle): string {
   const icon = t.pole === undefined ? ALL_ROUNDER_ICON : POLE_ICONS[t.axis][t.pole];
@@ -340,6 +333,7 @@ function finishQuiz(mode: Mode, answers: Answers) {
   const traits = mode === 'long' ? { ...profile.traits } : undefined;
   const raw = encodeScores(profile.scores, profile.unanswered, traits);
   const code = mode === 'long' && !raw.includes('-') ? `${raw}-${'zz'.repeat(TRAIT_IDS.length)}` : raw;
+  saveLastResult(code);
   // Taken from a friend's invite: land on the comparison instead of plain results.
   const invite = takePendingInvite();
   go(invite && invite.code !== code ? compareHash(code, invite.code, invite.name) : `#/r/${code}`);
@@ -349,38 +343,6 @@ function finishQuiz(mode: Mode, answers: Answers) {
 function vsNote(): string {
   const invite = peekPendingInvite();
   return invite ? ` · <span class="vs-note">vs ${esc(invite.name || 'your friend')}</span>` : '';
-}
-
-const IMG = 'https://images.igdb.com/igdb/image/upload';
-const artUrl = (g: Game) => (g.art ? `${IMG}/t_screenshot_big/${g.art}.jpg` : g.cover);
-const pctText = (n: number) => `${Math.round(n)}%`;
-
-/** One axis in the 12axes style: icon, name, strength pill, and a bar that grows from the middle toward the winning pole. */
-function axisRow(id: AxisId, profile: PlayerProfile): string {
-  const axis = AXES.find((a) => a.id === id)!;
-  const score = profile.scores[id];
-  const unanswered = profile.unanswered.includes(id);
-  const right = Math.round(score);
-  const left = 100 - right;
-  const winner = right > 50 ? 'right' : left > 50 ? 'left' : 'none';
-  const strength = leanStrength(score);
-  const pill = unanswered
-    ? 'Not answered'
-    : strength === 'Balanced' ? 'Balanced' : `${strength} · ${winner === 'right' ? axis.right : axis.left}`;
-  return `
-    <li class="axis ${unanswered ? 'unanswered' : ''}" style="--h:${AXIS_HUE[id]}">
-      <div class="axis-head">
-        <span class="axis-name">${axisIcon(id)}${esc(axis.name)}</span>
-        <span class="pill">${esc(pill)}</span>
-      </div>
-      <div class="axis-row">
-        <span class="axis-pole ${winner === 'left' ? 'win' : ''}">${esc(axis.left)} ${unanswered ? '' : left + '%'}</span>
-        <div class="axis-bar" role="img" aria-label="${esc(`${axis.left} ${left}%, ${axis.right} ${right}%`)}">
-          <div class="axis-fill" style="left:${Math.min(score, 50)}%;width:${Math.abs(score - 50)}%"></div>
-        </div>
-        <span class="axis-pole right ${winner === 'right' ? 'win' : ''}">${unanswered ? '' : right + '% '}${esc(axis.right)}</span>
-      </div>
-    </li>`;
 }
 
 function seriesCard(series: string, games: Match[]): string {
@@ -451,12 +413,6 @@ function titleEmblems(profile: PlayerProfile): string {
   </ul>`;
 }
 
-/** Percent position of a compass point inside the plane (kept off the very edge). */
-const cmpPos = (p: CompassPoint) => {
-  const c = (v: number) => Math.min(96, Math.max(4, v));
-  return `left:${c(50 + p.x).toFixed(1)}%;top:${c(50 - p.y).toFixed(1)}%`;
-};
-
 /** The political-compass-style map: four quadrants, landmark games, your top matches and you. */
 function compassSection(profile: PlayerProfile, friend?: Friend): string {
   const you = compassPoint(profile.scores, profile.unanswered);
@@ -520,15 +476,6 @@ function friendOnCompass(you: CompassPoint, them: CompassPoint, label: string): 
                 <line x1="${c(50 + you.x).toFixed(1)}" y1="${c(50 - you.y).toFixed(1)}" x2="${c(50 + them.x).toFixed(1)}" y2="${c(50 - them.y).toFixed(1)}"/>
               </svg>
               <div class="cmp-friend" style="${cmpPos(them)}"><span class="cmp-friend-orb"></span><span class="cmp-friend-label">${esc(label)}</span></div>`;
-}
-
-const archHue = (a: Archetype) => AXIS_HUE[a.icon.axis];
-const archIcon = (a: Archetype, className?: string) => titleIcon(POLE_ICONS[a.icon.axis][a.icon.pole], className);
-
-/** One gamer archetype on the compass; the player's closest one is highlighted. */
-function archMarker(a: Archetype, near: boolean): string {
-  return `<li class="cmp-arch${near ? ' near' : ''}${a.flip ? ' flip' : ''}" style="${cmpPos(compassPoint(a.scores))};--h:${archHue(a)}">`
-    + `<span class="cmp-arch-orb">${archIcon(a, 'cmp-arch-icon')}</span><span class="cmp-label">${esc(a.short)}</span></li>`;
 }
 
 /** The player's closest gamer archetype, with the next two runners-up. */
@@ -886,7 +833,7 @@ async function renderResults(rest: string) {
           ? `<img src="${esc(game.cover)}" alt="" loading="lazy" width="90" height="120">`
           : '<div class="cover-missing" aria-hidden="true"></div>'}
         <div class="game-info">
-          <span class="game-name">${esc(game.name)}</span>
+          <a class="game-name" href="#/game/${esc(game.slug)}">${esc(game.name)}</a>
           <span class="game-meta">${[game.year, game.genres.slice(0, 2).join(', ')].filter(Boolean).map((x) => esc(String(x))).join(' · ')}</span>
           ${gameLinkChip(game)}
         </div>
@@ -898,22 +845,6 @@ async function renderResults(rest: string) {
     app.querySelector('#facts-section')?.remove();
     app.querySelector('#vs-games')?.remove();
   }
-}
-
-const LINK_ICONS = {
-  store: '<path d="M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.8L19.5 8H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
-  wiki: '<path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/>',
-  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/>',
-};
-
-/** A small chip on a matched game: where to buy it, or a wiki to read about it. Opens in a new tab. */
-function gameLinkChip(game: Game): string {
-  const url = safeLinkUrl(game.link);
-  if (!game.link || !url) return '';
-  const label = linkLabel(game.link);
-  return `<a class="game-link ${game.link.kind}" href="${esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(`${label}: ${game.name} (opens in a new tab)`)}">
-            <svg viewBox="0 0 24 24" aria-hidden="true">${LINK_ICONS[game.link.kind]}</svg>${esc(label)}<span class="ext" aria-hidden="true">↗</span>
-          </a>`;
 }
 
 /** Everything the shareable image needs, from the results page. */
@@ -1006,16 +937,41 @@ darkQuery.addEventListener('change', (e) => {
 
 // ---------- Router ----------
 
+const pageCtx: PageContext = {
+  app,
+  loadGames,
+  setTitle,
+  stillOn: (hash) => location.hash === hash,
+};
+
+/** Which top tab a hash belongs to (the quiz and results count as home). */
+function tabOf(hash: string): string {
+  if (hash.startsWith('#/types')) return 'types';
+  if (hash.startsWith('#/genres')) return 'genres';
+  if (hash.startsWith('#/games') || hash.startsWith('#/game/')) return 'games';
+  return 'home';
+}
+
 function render() {
   const hash = location.hash || '#/';
   window.scrollTo(0, 0);
-  document.body.dataset.page = hash.startsWith('#/quiz') ? 'quiz' : hash.startsWith('#/r/') ? 'results' : hash.startsWith('#/vs/') ? 'invite' : 'home';
+  setKeys(null);
+  document.body.dataset.page = hash.startsWith('#/quiz') ? 'quiz' : hash.startsWith('#/r/') ? 'results' : hash.startsWith('#/vs/') ? 'invite' : tabOf(hash);
+  document.querySelectorAll<HTMLAnchorElement>('.tabs a').forEach((a) => {
+    if (a.dataset.tab === tabOf(hash)) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  const [path, search = ''] = hash.split('?');
   if (hash === '#/quiz') renderQuiz('short');
   else if (hash === '#/quiz/long') renderQuiz('long');
   else if (hash.startsWith('#/r/')) void renderResults(hash.slice(4));
   else if (hash.startsWith('#/vs/')) renderInvite(hash.slice(5));
+  else if (path === '#/types') renderTypes(pageCtx);
+  else if (path === '#/genres') renderGenres(pageCtx);
+  else if (path.startsWith('#/genres/')) renderGenre(pageCtx, decodeURIComponent(path.slice(9)));
+  else if (path === '#/games') renderBrowse(pageCtx, search);
+  else if (path.startsWith('#/game/')) renderGame(pageCtx, decodeURIComponent(path.slice(7)));
   else renderHome();
 }
-
 window.addEventListener('hashchange', render);
 render();
