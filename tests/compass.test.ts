@@ -46,3 +46,44 @@ describe('gaming compass', () => {
     expect(q('It Takes Two')).toBe('storybook');
   });
 });
+
+describe('compass placement reasons', () => {
+  it('names the axes that actually push a point its way', async () => {
+    const { compassReasons, reasonText } = await import('../src/compass');
+    const r = compassReasons(s({ challenge: 95, mood: 90, narrative: 90, freedom: 15 }));
+    expect(reasonText(r.x)).toMatch(/Hardcore: punishing difficulty and an intense mood/);
+    expect(reasonText(r.y)).toMatch(/Authored: a strong story and guided|Authored: a strong story and linear paths/);
+  });
+  it('never gives a reason that pulls the other way, for every archetype', async () => {
+    const { compassReasons, DRIVER_PHRASES } = await import('../src/compass');
+    const { ARCHETYPES } = await import('../src/data/archetypes');
+    const pullsTo = (phrase: string) => {
+      for (const [axis, [lo, hi]] of Object.entries(DRIVER_PHRASES)) {
+        if (phrase === hi || phrase === lo) {
+          const up = phrase === hi;
+          const x = ['challenge', 'mood', 'rivalry'].includes(axis);
+          const sign = axis === 'narrative' || x ? 1 : -1;
+          return { x, dir: up ? sign : -sign };
+        }
+      }
+      throw new Error(`unknown phrase ${phrase}`);
+    };
+    for (const a of ARCHETYPES) {
+      const p = compassPoint(a.scores);
+      const r = compassReasons(a.scores);
+      for (const [side, v] of [['x', p.x], ['y', p.y]] as const) {
+        const reason = r[side];
+        if (reason.label === 'Balanced' || !reason.because) continue;
+        for (const phrase of reason.because.split(/, | and /)) {
+          const d = pullsTo(phrase);
+          expect(d.x).toBe(side === 'x');
+          expect(d.dir).toBe(Math.sign(v));
+        }
+      }
+    }
+  });
+  it('calls a centered point balanced', async () => {
+    const { compassReasons, reasonText } = await import('../src/compass');
+    expect(reasonText(compassReasons(neutralScores()).x)).toBe('Balanced: nothing pulls it far either way');
+  });
+});

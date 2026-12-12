@@ -20,6 +20,7 @@ import { clickAndClash, codeFromLink, compareHash, compatibility, inviteHash, pa
 import { ARCHETYPES, rankArchetypes } from './data/archetypes';
 import type { AnswerValue, AxisId, Game } from './types';
 import { saveLastResult } from './lastResult';
+import { installCompassTips, tipAttrs } from './compassTips';
 import { renderBrowse, renderGame, renderGenre, renderGenres, renderTypes, type PageContext } from './pages';
 import { AXIS_HUE, archHue, archIcon, archMarker, artUrl, axisRow, cmpPos, esc, gameLinkChip, pctText } from './ui';
 
@@ -457,14 +458,14 @@ function compassSection(profile: PlayerProfile, friend?: Friend): string {
         <p class="section-lead">Like a political compass, but for play. Left to right is how much friction you want. Top to bottom is who runs the show: the designer or you.</p>
         <div class="cmp-wrap">
           <figure class="cmp">
-            <div class="cmp-plane hide-refs" role="img" aria-label="${esc(`Gaming compass: you are ${xText} and ${yText}, in the ${q.name} quadrant${them ? `. ${themLabel} is in the ${quadrantOf(them).name} quadrant` : ''}`)}">
+            <div class="cmp-plane hide-refs" role="group" aria-label="${esc(`Gaming compass: you are ${xText} and ${yText}, in the ${q.name} quadrant${them ? `. ${themLabel} is in the ${quadrantOf(them).name} quadrant` : ''}`)}">
               ${quads}
               <span class="cmp-axis cmp-top">Authored</span>
               <span class="cmp-axis cmp-bottom">Sandbox</span>
               <span class="cmp-axis cmp-left">Chill</span>
               <span class="cmp-axis cmp-right">Hardcore</span>
-              <ul class="cmp-archs" aria-hidden="true">${ARCHETYPES.map((a) => archMarker(a, a.id === closest.archetype.id)).join('')}</ul>
-              <ul class="cmp-dots" id="cmp-dots" aria-hidden="true"></ul>
+              <ul class="cmp-archs">${ARCHETYPES.map((a) => archMarker(a, a.id === closest.archetype.id)).join('')}</ul>
+              <ul class="cmp-dots" id="cmp-dots"></ul>
               ${them ? friendOnCompass(you, them, themLabel) : ''}
               <div class="cmp-you" style="${cmpPos(you)}"><span class="cmp-you-orb"></span><span class="cmp-you-label">You</span></div>
             </div>
@@ -486,6 +487,7 @@ function compassSection(profile: PlayerProfile, friend?: Friend): string {
                 <li><button class="cmp-toggle" type="button" data-layer="archs" aria-pressed="true"><span class="cmp-key arch"></span>Gamer archetypes</button></li>
                 <li><button class="cmp-toggle" type="button" data-layer="refs" aria-pressed="false"><span class="cmp-key ref"></span>Well-known games</button></li>
               </ul>
+              <p class="fine cmp-hint">Hover or tap any marker to see why it sits there.</p>
             </div>
           </article>
           ${archetypeCard(ranked)}
@@ -566,8 +568,8 @@ function fillCompass(profile: PlayerProfile, games: Game[], matches: Match[]) {
   const topIds = new Set(top.map((m) => m.game.id));
   const refs = findLandmarks(games).filter((l) => !topIds.has(l.game.id));
   dots.innerHTML = [
-    ...refs.map((l) => `<li class="cmp-ref${l.flip ? ' flip' : ''}" style="${cmpPos(l.point)}"><span class="cmp-dot"></span><span class="cmp-label">${esc(l.label)}</span></li>`),
-    ...top.map((m, i) => `<li class="cmp-match" style="${cmpPos(compassPoint(m.game.axes))}" title="${esc(`#${i + 1} ${m.game.name}`)}"><span class="cmp-dot">${i + 1}</span></li>`),
+    ...refs.map((l) => `<li class="cmp-ref${l.flip ? ' flip' : ''}" style="${cmpPos(l.point)}"${tipAttrs(l.game.name, l.game.axes, 'Well-known game')}><span class="cmp-dot"></span><span class="cmp-label">${esc(l.label)}</span></li>`),
+    ...top.map((m, i) => `<li class="cmp-match" style="${cmpPos(compassPoint(m.game.axes))}"${tipAttrs(m.game.name, m.game.axes, `Your #${i + 1} match`)}><span class="cmp-dot">${i + 1}</span></li>`),
   ].join('');
   const you = compassPoint(profile.scores, profile.unanswered);
   const nearest = refs
@@ -998,5 +1000,6 @@ function render() {
   else if (path.startsWith('#/game/')) renderGame(pageCtx, decodeURIComponent(path.slice(7)));
   else renderHome();
 }
+installCompassTips();
 window.addEventListener('hashchange', render);
 render();

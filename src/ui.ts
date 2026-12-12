@@ -3,6 +3,7 @@ import { axisIcon } from './data/axisIcons';
 import { POLE_ICONS, titleIcon } from './data/titleIcons';
 import type { Archetype } from './data/archetypes';
 import { compassPoint, type CompassPoint } from './compass';
+import { tipAttrs } from './compassTips';
 import { leanStrength, type PlayerProfile } from './scoring';
 import { linkLabel, safeLinkUrl } from './gameLink';
 import type { AxisId, Game } from './types';
@@ -61,7 +62,7 @@ export const archIcon = (a: Archetype, className?: string) => titleIcon(POLE_ICO
 
 /** One gamer archetype on the compass; the player's closest one is highlighted. */
 export function archMarker(a: Archetype, near: boolean): string {
-  return `<li class="cmp-arch${near ? ' near' : ''}${a.flip ? ' flip' : ''}" style="${cmpPos(compassPoint(a.scores))};--h:${archHue(a)}">`
+  return `<li class="cmp-arch${near ? ' near' : ''}${a.flip ? ' flip' : ''}" style="${cmpPos(compassPoint(a.scores))};--h:${archHue(a)}"${tipAttrs(a.name, a.scores, near ? 'Your closest archetype' : 'Gamer archetype')}>`
     + `<span class="cmp-arch-orb">${archIcon(a, 'cmp-arch-icon')}</span><span class="cmp-label">${esc(a.short)}</span></li>`;
 }
 
