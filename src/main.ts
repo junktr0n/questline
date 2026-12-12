@@ -15,6 +15,7 @@ import { compassPath, liveCompass, updateLiveCompass } from './liveCompass';
 import { TRAIT_IDS } from './data/traits';
 import { compassPoint, findLandmarks, isCentrist, quadrantOf, sideLabel, QUADRANTS, type CompassPoint } from './compass';
 import { openCardDialog } from './cardDialog';
+import { mountExampleCards } from './exampleCards';
 import type { CardData } from './shareCard';
 import { clickAndClash, codeFromLink, compareHash, compatibility, inviteHash, parseInviteRoute, parseResultsRoute, peekPendingInvite, savePendingInvite, sharedGames, takePendingInvite, verdict, NAME_MAX, type AxisCompare } from './compare';
 import { ARCHETYPES, rankArchetypes, type Archetype } from './data/archetypes';
@@ -172,6 +173,20 @@ function renderHome() {
         </ul>
       </section>
 
+      <section class="examples wrap" aria-labelledby="examples-heading">
+        <h2 id="examples-heading">See what you'll get</h2>
+        <p class="section-lead">Every result comes with a card to share: your title, your spot on the gaming compass and your top 3 games. Here are three example players.</p>
+        <div class="ex-carousel" role="region" aria-roledescription="carousel" aria-label="Example result cards">
+          <div class="ex-viewport"><ul class="ex-track"></ul></div>
+          <div class="ex-controls">
+            <button class="key ex-arrow" data-ex="prev" aria-label="Previous example">‹</button>
+            <p class="ex-caption" aria-live="polite"></p>
+            <button class="key ex-arrow" data-ex="next" aria-label="Next example">›</button>
+          </div>
+          <div class="ex-dots"></div>
+        </div>
+      </section>
+
       <section class="titles" aria-labelledby="titles-heading">
         <h2 id="titles-heading" class="wrap">Which one are you?</h2>
         <p class="section-lead wrap">Everyone leaves with a player title, built from the two things they care about most.</p>
@@ -216,6 +231,15 @@ function renderHome() {
   app.querySelectorAll<HTMLElement>('[data-restart]').forEach((b) =>
     b.addEventListener('click', () => { const m = b.dataset.restart as Mode; clearState(m); go(QUIZZES[m].route); }));
   fillShowcase(app.querySelector<HTMLUListElement>('#showcase')!);
+  fillExamples(app.querySelector<HTMLElement>('.examples')!);
+}
+
+/** Draws the three example result cards once the library is loaded; hides the section if it can't load. */
+function fillExamples(section: HTMLElement) {
+  loadGames().then(
+    (games) => { if (section.isConnected) mountExampleCards(section, games, cardData); },
+    () => { section.hidden = true; },
+  );
 }
 
 /** Fills the home page covers with a fresh random pick from the full library on every visit. */
