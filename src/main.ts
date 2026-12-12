@@ -15,6 +15,7 @@ import { compassPath, liveCompass, updateLiveCompass } from './liveCompass';
 import { TRAIT_IDS } from './data/traits';
 import { compassPoint, findLandmarks, isCentrist, quadrantOf, sideLabel, QUADRANTS, type CompassPoint } from './compass';
 import { openCardDialog } from './cardDialog';
+import { mountExampleCards } from './exampleCards';
 import type { CardData } from './shareCard';
 import { clickAndClash, codeFromLink, compareHash, compatibility, inviteHash, parseInviteRoute, parseResultsRoute, peekPendingInvite, savePendingInvite, sharedGames, takePendingInvite, verdict, NAME_MAX, type AxisCompare } from './compare';
 import { ARCHETYPES, rankArchetypes, type Archetype } from './data/archetypes';
@@ -172,6 +173,23 @@ function renderHome() {
         </ul>
       </section>
 
+      <section class="examples wrap" aria-labelledby="examples-heading">
+        <div class="ex-intro">
+          <h2 id="examples-heading">See what you'll get</h2>
+          <p class="section-lead">Every result comes with a card to share: your title, your most compatible game, all 12 axes, your closest archetypes and your spot on the gaming compass.</p>
+          <p class="ex-caption" aria-live="polite"></p>
+          <div class="ex-controls">
+            <button class="key ex-arrow" data-ex="prev" aria-label="Previous example">‹</button>
+            <div class="ex-dots"></div>
+            <button class="key ex-arrow" data-ex="next" aria-label="Next example">›</button>
+          </div>
+          <button class="btn primary" data-start="short">Get my card</button>
+        </div>
+        <div class="ex-carousel" role="region" aria-roledescription="carousel" aria-label="Example result cards">
+          <div class="ex-viewport"><ul class="ex-track"></ul></div>
+        </div>
+      </section>
+
       <section class="titles" aria-labelledby="titles-heading">
         <h2 id="titles-heading" class="wrap">Which one are you?</h2>
         <p class="section-lead wrap">Everyone leaves with a player title, built from the two things they care about most.</p>
@@ -216,6 +234,15 @@ function renderHome() {
   app.querySelectorAll<HTMLElement>('[data-restart]').forEach((b) =>
     b.addEventListener('click', () => { const m = b.dataset.restart as Mode; clearState(m); go(QUIZZES[m].route); }));
   fillShowcase(app.querySelector<HTMLUListElement>('#showcase')!);
+  fillExamples(app.querySelector<HTMLElement>('.examples')!);
+}
+
+/** Draws the three example result cards once the library is loaded; hides the section if it can't load. */
+function fillExamples(section: HTMLElement) {
+  loadGames().then(
+    (games) => { if (section.isConnected) mountExampleCards(section, games, cardData); },
+    () => { section.hidden = true; },
+  );
 }
 
 /** Fills the home page covers with a fresh random pick from the full library on every visit. */
@@ -893,6 +920,8 @@ function gameLinkChip(game: Game): string {
 function cardData(title: string, profile: PlayerProfile, matches: Match[]): CardData {
   const you = compassPoint(profile.scores, profile.unanswered);
   const q = quadrantOf(you);
+  const archetypes = rankArchetypes(profile.scores, profile.unanswered).slice(0, 3).map(({ archetype: a, match }) =>
+    ({ name: a.name, short: a.short, match, icon: POLE_ICONS[a.icon.axis][a.icon.pole], hue: archHue(a), point: compassPoint(a.scores) }));
   return {
     title,
     emblems: titleWords(profile),
@@ -901,12 +930,16 @@ function cardData(title: string, profile: PlayerProfile, matches: Match[]): Card
     xText: sideLabel(you.x, 'Chill', 'Hardcore'),
     yText: sideLabel(you.y, 'Sandbox', 'Authored'),
     you,
-    games: matches.slice(0, 3).map(({ game, match }) => ({ name: game.name, cover: game.cover, year: game.year ?? null, match, point: compassPoint(game.axes) })),
-    archetype: (() => {
-      const { archetype: a, match } = rankArchetypes(profile.scores, profile.unanswered)[0];
-      return { name: a.name, short: a.short, match, icon: POLE_ICONS[a.icon.axis][a.icon.pole], hue: archHue(a), point: compassPoint(a.scores) };
-    })(),
+    games: matches.slice(0, 4).map(({ game, match }) => ({ name: game.name, cover: game.cover, year: game.year ?? null, match, point: compassPoint(game.axes), genre: game.genres[0] ?? null })),
+    archetype: archetypes[0],
+    archetypes,
+    axes: AXES.map((ax) => {
+      const v = profile.scores[ax.id];
+      const pole = v >= 50 ? 1 : 0;
+      return { label: pole ? ax.right : ax.left, pct: Math.max(v, 100 - v), icon: POLE_ICONS[ax.id][pole], hue: AXIS_HUE[ax.id] };
+    }),
     site: `${location.host}${location.pathname}`.replace(/\/(index\.html)?$/, ''),
+    url: `${location.origin}${location.pathname}`,
   };
 }
 

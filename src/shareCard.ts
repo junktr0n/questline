@@ -1,3 +1,4 @@
+import qrcode from 'qrcode-generator';
 import type { CompassPoint, QuadrantId } from './compass';
 
 /**
@@ -15,7 +16,10 @@ export const CARD_FORMATS: Record<CardFormat, { w: number; h: number; label: str
 };
 
 export interface CardEmblem { word: string; icon: string; hue: number }
-export interface CardGame { name: string; cover: string | null; year: number | null; match: number; point: CompassPoint }
+export interface CardGame { name: string; cover: string | null; year: number | null; match: number; point: CompassPoint; genre?: string | null }
+
+/** One of the 12 axes on the tall card: the pole the player leans to, and how far (50-100). */
+export interface CardAxis { label: string; pct: number; icon: string; hue: number }
 
 export interface CardArchetype { name: string; short: string; match: number; icon: string; hue: number; point: CompassPoint }
 
@@ -33,6 +37,12 @@ export interface CardData {
   archetype?: CardArchetype;
   /** Short site address printed at the bottom, without the protocol. */
   site: string;
+  /** The 12 axes, for the tall (Story) card. */
+  axes?: CardAxis[];
+  /** The closest archetypes, best first, for the tall card's list. */
+  archetypes?: CardArchetype[];
+  /** Full link the tall card's QR code opens. Defaults to https:// + site. */
+  url?: string;
 }
 
 /** Quadrant hues, the same as the results-page compass (--qh in style.css). */
@@ -112,20 +122,37 @@ const loadImage = (src: string, cors = true) => new Promise<HTMLImageElement | n
 const iconSvg = (paths: string, color: string) =>
   `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="96" height="96" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`)}`;
 
-interface Assets { covers: (HTMLImageElement | null)[]; icons: (HTMLImageElement | null)[]; archIcon: HTMLImageElement | null }
+interface Assets {
+  covers: (HTMLImageElement | null)[];
+  icons: (HTMLImageElement | null)[];
+  archIcon: HTMLImageElement | null;
+  /** Bigger art of the #1 game, for the tall card's featured panel. */
+  hero: HTMLImageElement | null;
+  axisIcons: (HTMLImageElement | null)[];
+  archIcons: (HTMLImageElement | null)[];
+}
+
+/** IGDB serves the same cover at several sizes; the featured panel needs more pixels than t_cover_big. */
+export const bigCover = (url: string) => url.replace('/t_cover_big/', '/t_720p/');
 
 /** Covers are cached by URL so switching formats does not refetch them. */
 const coverCache = new Map<string, Promise<HTMLImageElement | null>>();
 
-async function loadAssets(data: CardData): Promise<Assets> {
-  const covers = Promise.all(data.games.map((g) => {
-    if (!g.cover) return null;
-    if (!coverCache.has(g.cover)) coverCache.set(g.cover, loadImage(g.cover));
-    return coverCache.get(g.cover)!;
-  }));
+const cachedImage = (src: string) => {
+  if (!coverCache.has(src)) coverCache.set(src, loadImage(src));
+  return coverCache.get(src)!;
+};
+
+async function loadAssets(data: CardData, format: CardFormat): Promise<Assets> {
+  const tall = format === 'story';
+  const covers = Promise.all(data.games.map((g) => (g.cover ? cachedImage(g.cover) : null)));
   const icons = Promise.all(data.emblems.map((e) => loadImage(iconSvg(e.icon, '#ffffff'), false)));
   const archIcon = data.archetype ? loadImage(iconSvg(data.archetype.icon, '#ffffff'), false) : Promise.resolve(null);
-  return { covers: await covers, icons: await icons, archIcon: await archIcon };
+  const first = data.games[0]?.cover;
+  const hero = tall && first ? cachedImage(bigCover(first)).then((img) => img ?? cachedImage(first)) : Promise.resolve(null);
+  const axisIcons = Promise.all((tall ? data.axes ?? [] : []).map((x) => loadImage(iconSvg(x.icon, '#ffffff'), false)));
+  const archIcons = Promise.all((tall ? data.archetypes ?? [] : []).map((x) => loadImage(iconSvg(x.icon, '#ffffff'), false)));
+  return { covers: await covers, icons: await icons, archIcon: await archIcon, hero: await hero, axisIcons: await axisIcons, archIcons: await archIcons };
 }
 
 async function loadFonts() {
@@ -718,50 +745,282 @@ function drawSquare(ctx: Ctx, d: CardData, a: Assets) {
   footer(ctx, d, M, H - 56, W - M * 2, 24);
 }
 
+/** Small spaced capitals used as panel headings on the tall card. */
+function capsLabel(ctx: Ctx, text: string, x: number, y: number, size: number, color = '#8dd6ff', align: CanvasTextAlign = 'left') {
+  ctx.font = `800 ${size}px ${BODY}`;
+  ctx.letterSpacing = `${size * 0.16}px`;
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text.toUpperCase(), x, y);
+  ctx.letterSpacing = '0px';
+}
+
+/** Draws an image to fill a box, cropped, anchored toward the top. */
+function fillImage(ctx: Ctx, img: HTMLImageElement, x: number, y: number, w: number, h: number, anchorY = 0.2) {
+  const scale = Math.max(w / img.width, h / img.height);
+  const dw = img.width * scale;
+  const dh = img.height * scale;
+  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) * anchorY, dw, dh);
+}
+
+/** A QR code on a white rounded tile. */
+function qrTile(ctx: Ctx, text: string, x: number, y: number, size: number) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount();
+  const pad = size * 0.07;
+  const cell = (size - pad * 2) / n;
+  roundRect(ctx, x, y, size, size, size * 0.08);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.fillStyle = '#061634';
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (qr.isDark(r, c)) ctx.fillRect(x + pad + c * cell, y + pad + r * cell, Math.ceil(cell), Math.ceil(cell));
+    }
+  }
+}
+
+/** Big percent with a small % sign; returns its width. */
+function bigPct(ctx: Ctx, value: number, x: number, y: number, size: number, align: 'left' | 'right' = 'left', color = '#ffffff'): number {
+  const num = String(Math.round(value));
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `800 ${size}px ${DISPLAY}`;
+  const nw = ctx.measureText(num).width;
+  ctx.font = `800 ${size * 0.55}px ${DISPLAY}`;
+  const sw = ctx.measureText('%').width;
+  const left = align === 'left' ? x : x - nw - sw - 2;
+  ctx.textAlign = 'left';
+  ctx.font = `800 ${size}px ${DISPLAY}`;
+  ctx.fillStyle = color;
+  ctx.fillText(num, left, y);
+  ctx.font = `800 ${size * 0.55}px ${DISPLAY}`;
+  ctx.fillStyle = '#8dd6ff';
+  ctx.fillText('%', left + nw + 2, y);
+  return nw + sw + 2;
+}
+
+/** The #1 game: its cover fills the panel, with the match and name over a dark fade. */
+function featuredPanel(ctx: Ctx, d: CardData, a: Assets, x: number, y: number, w: number, h: number) {
+  const g = d.games[0];
+  const r = 30;
+  glass(ctx, x, y, w, h, r);
+  if (!g) return;
+  ctx.save();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.clip();
+  const img = a.hero ?? a.covers[0];
+  if (img) fillImage(ctx, img, x, y, w, h, 0.1);
+  const fade = ctx.createLinearGradient(0, y + h * 0.35, 0, y + h);
+  fade.addColorStop(0, 'rgb(8 24 58 / 0)');
+  fade.addColorStop(0.55, 'rgb(8 24 58 / 0.92)');
+  fade.addColorStop(1, 'rgb(8 24 58 / 1)');
+  ctx.fillStyle = fade;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+  roundRect(ctx, x + 0.5, y + 0.5, w - 1, h - 1, r);
+  ctx.strokeStyle = 'rgb(120 190 255 / 0.32)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const pad = 30;
+  const maxW = w - pad * 2;
+  let by = y + h - pad;
+  const meta = [g.year, g.genre].filter(Boolean).join(' · ');
+  if (meta) {
+    ctx.font = `700 22px ${BODY}`;
+    ctx.fillStyle = 'rgb(200 225 255 / 0.8)';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(fitText(meta, maxW, (s) => ctx.measureText(s).width), x + pad, by);
+    by -= 38;
+  }
+  ctx.font = `800 36px ${DISPLAY}`;
+  const lines = wrapText(g.name, maxW, 2, (s) => ctx.measureText(s).width);
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'left';
+  for (let i = lines.length - 1; i >= 0; i--) { ctx.fillText(lines[i], x + pad, by); by -= 42; }
+  capsLabel(ctx, 'Most compatible', x + pad, by - 4, 20);
+  bigPct(ctx, g.match, x + pad, by - 30, 84);
+}
+
+/** "Your 12 axes": icon, leaning pole, bar and percent for each axis. */
+function axesPanel(ctx: Ctx, d: CardData, a: Assets, x: number, y: number, w: number, h: number) {
+  glass(ctx, x, y, w, h, 30);
+  const pad = 28;
+  capsLabel(ctx, 'Your 12 axes', x + pad, y + 40, 21);
+  const list = d.axes ?? [];
+  const top = y + 70;
+  const rowH = (h - 70 - 18) / Math.max(1, list.length);
+  const size = Math.min(25, rowH * 0.5);
+  const or = Math.min(19, rowH * 0.4);
+  const pctRight = x + w - pad;
+  const barW = Math.min(115, w * 0.22);
+  const barRight = pctRight - size * 3.1;
+  const barX = barRight - barW;
+  list.forEach((ax, i) => {
+    const cy = top + rowH * (i + 0.5);
+    iconOrb(ctx, x + pad + or, cy, or, ax.hue, a.axisIcons[i]);
+    const lx = x + pad + or * 2 + 14;
+    ctx.font = `800 ${size}px ${BODY}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(fitText(ax.label, barX - 14 - lx, (s) => ctx.measureText(s).width), lx, cy + 1);
+    const bh = Math.max(6, rowH * 0.16);
+    roundRect(ctx, barX, cy - bh / 2, barW, bh, bh / 2);
+    ctx.fillStyle = 'rgb(255 255 255 / 0.12)';
+    ctx.fill();
+    const fill = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+    fill.addColorStop(0, `hsl(${ax.hue} 85% 55%)`);
+    fill.addColorStop(1, `hsl(${ax.hue} 95% 72%)`);
+    roundRect(ctx, barX, cy - bh / 2, Math.max(bh, barW * (ax.pct / 100)), bh, bh / 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.font = `800 ${size}px ${DISPLAY}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${Math.round(ax.pct)}%`, pctRight, cy + 1);
+  });
+}
+
+/** A small titled panel with up to three rows. */
+function listPanel(ctx: Ctx, heading: string, rows: number, x: number, y: number, w: number, h: number, row: (i: number, rx: number, cy: number, rw: number, rh: number) => void) {
+  glass(ctx, x, y, w, h, 26);
+  const pad = 26;
+  capsLabel(ctx, heading, x + pad, y + 36, 20);
+  const top = y + 62;
+  const rh = (h - 62 - 12) / 3;
+  for (let i = 0; i < rows; i++) row(i, x + pad, top + rh * (i + 0.5), w - pad * 2, rh);
+}
+
+function rowText(ctx: Ctx, name: string, sub: string | null, x: number, cy: number, maxW: number, size: number) {
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = `800 ${size}px ${BODY}`;
+  ctx.fillStyle = '#ffffff';
+  const nameY = sub ? cy - size * 0.45 : cy + 1;
+  ctx.fillText(fitText(name, maxW, (s) => ctx.measureText(s).width), x, nameY);
+  if (sub) {
+    ctx.font = `700 ${size * 0.72}px ${BODY}`;
+    ctx.fillStyle = 'rgb(200 225 255 / 0.7)';
+    ctx.fillText(sub, x, cy + size * 0.62);
+  }
+}
+
+function rowPct(ctx: Ctx, value: number, right: number, cy: number, size: number) {
+  ctx.font = `800 ${size}px ${DISPLAY}`;
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`${Math.round(value)}%`, right, cy + 1);
+  return ctx.measureText('100%').width;
+}
+
+/**
+ * The tall card, laid out like a 12axes result: title, the most compatible game, all 12 axes,
+ * closest archetypes, more matches, the compass and a QR code back to the quiz.
+ */
 function drawStory(ctx: Ctx, d: CardData, a: Assets) {
   const W = 1080;
   const H = 1920;
-  const M = 72;
-  const scale = 1.3;
-  // Centered brand.
-  ctx.font = `italic 800 ${30 * scale}px ${DISPLAY}`;
-  const bw = 40 * scale + 14 * scale + ctx.measureText('QUESTLINE').width;
-  brand(ctx, (W - bw) / 2, 96, scale);
-  ctx.font = `800 ${22}px ${BODY}`;
-  ctx.letterSpacing = '2.6px';
-  const pw = ctx.measureText('PLAYER TYPE').width + 22 * 1.6;
-  ctx.letterSpacing = '0px';
-  pill(ctx, 'Player type', (W - pw) / 2, 206, 22);
-  const afterTitle = titleBlock(ctx, d.title, W / 2, 262, W - M * 2, [108, 98, 88, 78, 68], 2, 'center');
-  emblems(ctx, d.emblems, a.icons, M, afterTitle + 6, 28, 'center', W - M * 2);
-  quadrantLine(ctx, d, W / 2, afterTitle + 120, 28, W - M * 2, 'center');
-  archetypeLine(ctx, d, a.archIcon, W / 2, afterTitle + 172, 28, W - M * 2, 'center');
+  const M = 60;
+  const G = 22;
 
-  // Bottom up: footer, then the 3 games, then the compass fills what is left.
-  const footerY = H - 120;
-  const rowH = 124;
-  const gap = 14;
-  const rowsTop = footerY - 56 - (rowH * 3 + gap * 2);
-  const headingY = rowsTop - 22;
-  const cmpTop = afterTitle + (d.archetype ? 218 : 168);
-  const frame = Math.min(W - M * 2, headingY - 64 - cmpTop);
-  const cmpSize = frame - 40;
-  glass(ctx, (W - frame) / 2, cmpTop, frame, frame, 36);
-  compass(ctx, d, (W - cmpSize) / 2, cmpTop + 20, cmpSize, a.archIcon);
-  ctx.font = `800 ${34}px ${DISPLAY}`;
-  ctx.fillStyle = '#ffffff';
+  // Header: logo, a rule, "MY RESULT".
+  brand(ctx, M, 52, 1.15);
+  ctx.font = `italic 800 ${30 * 1.15}px ${DISPLAY}`;
+  const brandEnd = M + 46 + 16 + ctx.measureText('QUESTLINE').width;
+  ctx.font = `800 22px ${BODY}`;
+  ctx.letterSpacing = '3.5px';
+  const tagW = ctx.measureText('MY RESULT').width;
+  ctx.letterSpacing = '0px';
+  capsLabel(ctx, 'My result', W - M, 76, 22, '#d8efff', 'right');
+  ctx.strokeStyle = 'rgb(160 210 255 / 0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(brandEnd + 28, 76);
+  ctx.lineTo(W - M - tagW - 28, 76);
+  ctx.stroke();
+
+  // Quadrant eyebrow and the title.
+  const hue = QUAD_HUE[d.quadrant.id];
+  ctx.fillStyle = `hsl(${hue} 85% 62%)`;
+  ctx.beginPath();
+  ctx.arc(M + 10, 152, 10, 0, Math.PI * 2);
+  ctx.fill();
+  capsLabel(ctx, `${d.centrist ? 'Centrist' : d.quadrant.name} · ${d.xText} · ${d.yText}`, M + 32, 153, 24, '#cfe8ff');
+  const afterTitle = titleBlock(ctx, d.title, M - 4, 176, W - M * 2, [104, 96, 88, 80, 72, 64], 2);
+
+  // Two rows of panels between the title and the footer.
+  const top = afterTitle + 12;
+  const footTop = H - 200;
+  const avail = footTop - top - G;
+  const leftW = 400;
+  const rightW = W - M * 2 - leftW - G;
+  const row2H = Math.max(480, Math.min(600, avail * 0.46));
+  const row1H = avail - row2H;
+  featuredPanel(ctx, d, a, M, top, leftW, row1H);
+  axesPanel(ctx, d, a, M + leftW + G, top, rightW, row1H);
+
+  const y2 = top + row1H + G;
+  const halfH = (row2H - G) / 2;
+  const archs = d.archetypes ?? (d.archetype ? [d.archetype] : []);
+  const archIcons = d.archetypes ? a.archIcons : [a.archIcon];
+  listPanel(ctx, 'Closest archetypes', Math.min(3, archs.length), M, y2, leftW, halfH, (i, rx, cy, rw, rh) => {
+    const ar = Math.min(22, rh * 0.36);
+    iconOrb(ctx, rx + ar, cy, ar, archs[i].hue, archIcons[i] ?? null);
+    const pw = rowPct(ctx, archs[i].match, rx + rw, cy, 24);
+    rowText(ctx, archs[i].name, null, rx + ar * 2 + 14, cy, rw - ar * 2 - 14 - pw - 8, 24);
+  });
+  const more = d.games.slice(1, 4);
+  listPanel(ctx, 'More matches', more.length, M, y2 + halfH + G, leftW, halfH, (i, rx, cy, rw, rh) => {
+    const ch = Math.min(rh * 0.86, 64);
+    const cw = ch * 0.75;
+    ctx.save();
+    roundRect(ctx, rx, cy - ch / 2, cw, ch, 6);
+    ctx.clip();
+    const cov = a.covers[i + 1];
+    if (cov) fillImage(ctx, cov, rx, cy - ch / 2, cw, ch, 0.5);
+    else { ctx.fillStyle = '#1c4b8f'; ctx.fillRect(rx, cy - ch / 2, cw, ch); }
+    ctx.restore();
+    const pw = rowPct(ctx, more[i].match, rx + rw, cy, 24);
+    rowText(ctx, more[i].name, more[i].year ? String(more[i].year) : null, rx + cw + 14, cy, rw - cw - 14 - pw - 8, 22);
+  });
+
+  const cx = M + leftW + G;
+  glass(ctx, cx, y2, rightW, row2H, 30);
+  capsLabel(ctx, 'Gaming compass', cx + 28, y2 + 40, 21);
+  const size = Math.min(rightW - 56, row2H - 70 - 26);
+  compass(ctx, d, cx + (rightW - size) / 2, y2 + 70 + (row2H - 70 - 26 - size) / 2, size, a.archIcon);
+
+  // Footer: invitation, address and a QR code.
+  const lineY = footTop + 14;
+  ctx.strokeStyle = 'rgb(160 210 255 / 0.3)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(M, lineY);
+  ctx.lineTo(W - M, lineY);
+  ctx.stroke();
+  const qr = 142;
+  const qy = lineY + (H - lineY - qr) / 2;
+  qrTile(ctx, d.url ?? `https://${d.site}`, W - M - qr, qy, qr);
+  capsLabel(ctx, 'Discover your profile', M, qy + 38, 26, '#d8efff');
+  ctx.font = `800 40px ${DISPLAY}`;
+  ctx.fillStyle = '#8dd6ff';
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText('My top 3 games', M, headingY);
-  d.games.slice(0, 3).forEach((g, i) => gameRow(ctx, g, a.covers[i], i + 1, M, rowsTop + i * (rowH + gap), W - M * 2, rowH));
-  footer(ctx, d, 0, footerY, W, 30, 'center');
+  ctx.textBaseline = 'middle';
+  const site = fitText(`${d.site.toUpperCase()} ↗`, W - M * 2 - qr - 30, (s) => ctx.measureText(s).width);
+  ctx.fillText(site, M, qy + 100);
 }
 
 const DRAW: Record<CardFormat, (ctx: Ctx, d: CardData, a: Assets) => void> = { wide: drawWide, square: drawSquare, story: drawStory };
 
 /** Draws the card for one format onto a new canvas. */
 export async function renderCard(data: CardData, format: CardFormat): Promise<HTMLCanvasElement> {
-  const [assets] = await Promise.all([loadAssets(data), loadFonts()]);
+  const [assets] = await Promise.all([loadAssets(data, format), loadFonts()]);
   const { w, h } = CARD_FORMATS[format];
   const canvas = document.createElement('canvas');
   canvas.width = w;
