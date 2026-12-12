@@ -174,16 +174,19 @@ function renderHome() {
       </section>
 
       <section class="examples wrap" aria-labelledby="examples-heading">
-        <h2 id="examples-heading">See what you'll get</h2>
-        <p class="section-lead">Every result comes with a card to share: your title, your spot on the gaming compass and your top 3 games. Here are three example players.</p>
-        <div class="ex-carousel" role="region" aria-roledescription="carousel" aria-label="Example result cards">
-          <div class="ex-viewport"><ul class="ex-track"></ul></div>
+        <div class="ex-intro">
+          <h2 id="examples-heading">See what you'll get</h2>
+          <p class="section-lead">Every result comes with a card to share: your title, your most compatible game, all 12 axes, your closest archetypes and your spot on the gaming compass.</p>
+          <p class="ex-caption" aria-live="polite"></p>
           <div class="ex-controls">
             <button class="key ex-arrow" data-ex="prev" aria-label="Previous example">‹</button>
-            <p class="ex-caption" aria-live="polite"></p>
+            <div class="ex-dots"></div>
             <button class="key ex-arrow" data-ex="next" aria-label="Next example">›</button>
           </div>
-          <div class="ex-dots"></div>
+          <button class="btn primary" data-start="short">Get my card</button>
+        </div>
+        <div class="ex-carousel" role="region" aria-roledescription="carousel" aria-label="Example result cards">
+          <div class="ex-viewport"><ul class="ex-track"></ul></div>
         </div>
       </section>
 
@@ -917,6 +920,8 @@ function gameLinkChip(game: Game): string {
 function cardData(title: string, profile: PlayerProfile, matches: Match[]): CardData {
   const you = compassPoint(profile.scores, profile.unanswered);
   const q = quadrantOf(you);
+  const archetypes = rankArchetypes(profile.scores, profile.unanswered).slice(0, 3).map(({ archetype: a, match }) =>
+    ({ name: a.name, short: a.short, match, icon: POLE_ICONS[a.icon.axis][a.icon.pole], hue: archHue(a), point: compassPoint(a.scores) }));
   return {
     title,
     emblems: titleWords(profile),
@@ -925,12 +930,16 @@ function cardData(title: string, profile: PlayerProfile, matches: Match[]): Card
     xText: sideLabel(you.x, 'Chill', 'Hardcore'),
     yText: sideLabel(you.y, 'Sandbox', 'Authored'),
     you,
-    games: matches.slice(0, 3).map(({ game, match }) => ({ name: game.name, cover: game.cover, year: game.year ?? null, match, point: compassPoint(game.axes) })),
-    archetype: (() => {
-      const { archetype: a, match } = rankArchetypes(profile.scores, profile.unanswered)[0];
-      return { name: a.name, short: a.short, match, icon: POLE_ICONS[a.icon.axis][a.icon.pole], hue: archHue(a), point: compassPoint(a.scores) };
-    })(),
+    games: matches.slice(0, 4).map(({ game, match }) => ({ name: game.name, cover: game.cover, year: game.year ?? null, match, point: compassPoint(game.axes), genre: game.genres[0] ?? null })),
+    archetype: archetypes[0],
+    archetypes,
+    axes: AXES.map((ax) => {
+      const v = profile.scores[ax.id];
+      const pole = v >= 50 ? 1 : 0;
+      return { label: pole ? ax.right : ax.left, pct: Math.max(v, 100 - v), icon: POLE_ICONS[ax.id][pole], hue: AXIS_HUE[ax.id] };
+    }),
     site: `${location.host}${location.pathname}`.replace(/\/(index\.html)?$/, ''),
+    url: `${location.origin}${location.pathname}`,
   };
 }
 

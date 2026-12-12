@@ -1,24 +1,31 @@
 import { SHORT_QUIZ } from './data/questions';
 import { EXAMPLE_PLAYERS, type ExamplePlayer } from './data/exampleResults';
 import { matchGames, resultTitle, scoreAnswers, type Answers, type Match, type PlayerProfile } from './scoring';
-import { renderCard, type CardData, type CardFormat } from './shareCard';
-import type { AnswerValue, Game } from './types';
+import { renderCard, type CardData } from './shareCard';
+import type { AnswerValue, AxisId, Game } from './types';
 
 /**
  * The home page "Example results" carousel: three made-up players' result cards,
- * drawn with the same renderer as the real "Get result card" button.
+ * drawn as the tall (Story) card by the same renderer as the real "Get result card" button.
  * Cycles on its own every few seconds, pauses on hover, focus or reduced motion.
  */
 
 const ROTATE_MS = 6000;
 
-/** Answers the quick quiz as a player with these leans would. */
+/**
+ * Answers the quick quiz as a player with these leans would. A fractional lean is spread over
+ * the axis's statements (1.5 answers 1, 2, 1, 2...), so the axes don't all land on round numbers.
+ */
 export function exampleAnswers(p: ExamplePlayer): Answers {
   const answers: Answers = {};
+  const carry: Partial<Record<AxisId, number>> = {};
   for (const q of SHORT_QUIZ) {
     const main = q.effects[0];
     if (!main) continue;
-    answers[q.id] = Math.max(-2, Math.min(2, (p.lean[main.axis] ?? 0) * main.direction)) as AnswerValue;
+    const want = (p.lean[main.axis] ?? 0) + (carry[main.axis] ?? 0);
+    const value = Math.max(-2, Math.min(2, Math.round(want)));
+    carry[main.axis] = want - value;
+    answers[q.id] = (value * main.direction || 0) as AnswerValue;
   }
   return answers;
 }
@@ -34,7 +41,6 @@ export function mountExampleCards(root: HTMLElement, games: Game[], buildCard: B
   const track = root.querySelector<HTMLElement>('.ex-track')!;
   const dots = root.querySelector<HTMLElement>('.ex-dots')!;
   const caption = root.querySelector<HTMLElement>('.ex-caption')!;
-  const phone = matchMedia('(max-width: 640px)');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const results = EXAMPLE_PLAYERS.map((p) => ({ player: p, ...exampleResult(p, games) }));
   const n = results.length;
@@ -50,26 +56,19 @@ export function mountExampleCards(root: HTMLElement, games: Game[], buildCard: B
   const slides = Array.from(track.querySelectorAll<HTMLElement>('.ex-slide'));
   const dotEls = Array.from(dots.querySelectorAll<HTMLButtonElement>('.ex-dot'));
 
-  let drawn: CardFormat | null = null;
-  const draw = async () => {
-    const format: CardFormat = phone.matches ? 'square' : 'wide';
-    if (drawn === format) return;
-    drawn = format;
-    root.dataset.format = format;
-    await Promise.all(results.map(async ({ title, profile, matches }, i) => {
-      const data = buildCard(title, profile, matches);
-      try {
-        const canvas = await renderCard(data, format);
-        if (drawn !== format || !root.isConnected) return;
-        const img = new Image();
-        img.src = canvas.toDataURL('image/png');
-        img.width = canvas.width;
-        img.height = canvas.height;
-        img.alt = `Example result card: ${title}. Top games: ${data.games.map((g) => g.name).join(', ')}.`;
-        slides[i].querySelector('.ex-frame')!.replaceChildren(img);
-      } catch { /* leave the placeholder */ }
-    }));
-  };
+  const draw = () => Promise.all(results.map(async ({ title, profile, matches }, i) => {
+    const data = buildCard(title, profile, matches);
+    try {
+      const canvas = await renderCard(data, 'story');
+      if (!root.isConnected) return;
+      const img = new Image();
+      img.src = canvas.toDataURL('image/png');
+      img.width = canvas.width;
+      img.height = canvas.height;
+      img.alt = `Example result card: ${title}. Top games: ${data.games.slice(0, 3).map((g) => g.name).join(', ')}.`;
+      slides[i].querySelector('.ex-frame')!.replaceChildren(img);
+    } catch { /* leave the placeholder */ }
+  }));
 
   const show = (i: number) => {
     index = (i + n) % n;
@@ -105,7 +104,6 @@ export function mountExampleCards(root: HTMLElement, games: Game[], buildCard: B
     if (Math.abs(dx) > 40) go(index + (dx < 0 ? 1 : -1));
   });
 
-  phone.addEventListener('change', () => { if (root.isConnected) draw(); });
   show(0);
   schedule();
   draw();
