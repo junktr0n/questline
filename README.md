@@ -23,6 +23,8 @@ IGDB_CLIENT_ID=... IGDB_CLIENT_SECRET=... npm run fetch-games
 
 This pulls the ~5,000 most-rated non-mobile games and scores each on the 12 axes from its IGDB genres, themes, modes and keywords (`scripts/tag-map.ts`). Hand corrections go in `scripts/overrides.json`, keyed by IGDB slug.
 
+`public/galaxy.json` holds each game's fixed spot in the game galaxy (`#/galaxy`). It is made from `games.json`, so run `npm run build-galaxy` after anything that changes the games, their genres or their scores. A test fails if a game has no star.
+
 ## Tuning the matching
 
 `scripts/personas.ts` holds test player types and the games each should get. `npm run eval-personas` takes the quiz as each one and prints where those games rank. After editing `scripts/overrides.json`, run `npm run apply-overrides` to update `public/games.json` without a new IGDB pull.
@@ -35,4 +37,5 @@ Every push to `main` runs the tests and deploys to GitHub Pages (`.github/workfl
 
 - `src/data/` axes, quiz statements and result title words
 - `src/scoring.ts` answers to axis scores, result title, game matching, favorite genre and series
+- `src/galaxy.ts` the star map page (loaded on its own when opened), with its math in `src/galaxyMath.ts`
 - `scripts/` IGDB pull and tag-to-axis mapping

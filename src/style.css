@@ -2194,3 +2194,5 @@ a.btn { display: inline-block; text-decoration: none; }
 @keyframes cmp-tip-in { from { opacity: 0; transform: translateY(3px); } }
 @media (prefers-reduced-motion: reduce) { .cmp-tip { animation: none; } }
 .cmp-hint { margin: 8px 0 0; font-size: 0.8rem; }
+
+.hero-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

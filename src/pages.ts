@@ -10,7 +10,7 @@ import {
   queryString, similarGames, SORTS, type BrowseQuery, type GenreStats,
 } from './library';
 import { tipAttrs } from './compassTips';
-import { AXIS_HUE, archHue, archIcon, archMarker, axisRow, cmpPos, esc, gameLinkChip, IMG } from './ui';
+import { AXIS_HUE, archHue, archIcon, archMarker, axisRow, cmpPos, esc, gameLinkChip, IMG, LINK_ICONS } from './ui';
 import platformsJson from './data/platforms.json';
 import type { AxisId, AxisScores, Game, PlatformInfo } from './types';
 
@@ -43,7 +43,7 @@ const findByName = (games: Game[], name: string) => {
 
 /** Cached per games array: every game's match % for the saved result, and the ranked list. */
 let matchCache: { games: Game[]; code: string; matches: Match[]; byId: Map<number, number> } | null = null;
-function myMatches(games: Game[]): { matches: Match[]; byId: Map<number, number> } | null {
+export function myMatches(games: Game[]): { matches: Match[]; byId: Map<number, number> } | null {
   const last = lastResult();
   if (!last) return null;
   if (!matchCache || matchCache.games !== games || matchCache.code !== last.code) {
@@ -745,7 +745,10 @@ export function renderGame(ctx: PageContext, slug: string) {
               ${g.genres.map((x) => `<a class="pill" href="#/genres/${esc(genreSlug(x))}">${esc(x)}</a>`).join('')}
               ${g.series ? `<a class="pill sub" href="#/games${queryString({ ...EMPTY_QUERY, series: g.series })}">Series: ${esc(g.series)}</a>` : ''}
             </div>
-            ${gameLinkChip(g)}
+            <div class="hero-links">
+              ${gameLinkChip(g)}
+              <a class="game-link info" href="#/galaxy?game=${encodeURIComponent(g.slug)}"><svg viewBox="0 0 24 24" aria-hidden="true">${LINK_ICONS.star}</svg>See it in the galaxy</a>
+            </div>
           </div>
           ${match !== undefined ? `
           <div class="ring" style="--p:${Math.round(match)}" aria-label="${Math.round(match)}% match for you">
