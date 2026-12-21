@@ -19,7 +19,7 @@ import type { CardData } from './shareCard';
 import { clickAndClash, codeFromLink, compareHash, compatibility, inviteHash, parseInviteRoute, parseResultsRoute, peekPendingInvite, savePendingInvite, sharedGames, takePendingInvite, verdict, NAME_MAX, type AxisCompare } from './compare';
 import { ARCHETYPES, rankArchetypes } from './data/archetypes';
 import type { AnswerValue, AxisId, Game } from './types';
-import { saveLastResult } from './lastResult';
+import { lastResult, saveLastResult } from './lastResult';
 import { installCompassTips, tipAttrs } from './compassTips';
 import { renderBrowse, renderGame, renderGenre, renderGenres, renderTypes, type PageContext } from './pages';
 import { AXIS_HUE, archHue, archIcon, archMarker, artUrl, axisRow, cmpPos, esc, gameLinkChip, pctText } from './ui';
@@ -798,7 +798,10 @@ async function renderResults(rest: string) {
         <ul class="axes grid">${AXES.map((a) => axisRow(a.id, profile)).join('')}</ul>
       </section>
       <section>
-        <h2>Your top 20 games</h2>
+        <div class="section-row">
+          <h2>Your top 20 games</h2>
+          ${lastResult()?.code === code ? '<a class="btn" href="#/galaxy">See them in the galaxy</a>' : ''}
+        </div>
         <ol class="games" id="games"><li class="loading">Matching you against 5,000 games…</li></ol>
       </section>
       <section class="how">
@@ -971,10 +974,21 @@ const pageCtx: PageContext = {
   stillOn: (hash) => location.hash === hash,
 };
 
+/** The galaxy is its own download, so its code and star positions only load when someone opens it. */
+function renderGalaxyPage(search: string) {
+  const hash = location.hash;
+  app.innerHTML = '<main class="page"><p class="page-loading">Loading the galaxy…</p></main>';
+  import('./galaxy').then(
+    (m) => { if (pageCtx.stillOn(hash)) m.renderGalaxy(pageCtx, search); },
+    () => { if (pageCtx.stillOn(hash)) app.innerHTML = '<main class="page"><p class="page-loading">The galaxy could not be loaded. Check your connection and reload.</p></main>'; },
+  );
+}
+
 /** Which top tab a hash belongs to (the quiz and results count as home). */
 function tabOf(hash: string): string {
   if (hash.startsWith('#/types')) return 'types';
   if (hash.startsWith('#/genres')) return 'genres';
+  if (hash.startsWith('#/galaxy')) return 'galaxy';
   if (hash.startsWith('#/games') || hash.startsWith('#/game/')) return 'games';
   return 'home';
 }
@@ -997,6 +1011,7 @@ function render() {
   else if (path === '#/genres') renderGenres(pageCtx);
   else if (path.startsWith('#/genres/')) renderGenre(pageCtx, decodeURIComponent(path.slice(9)));
   else if (path === '#/games') renderBrowse(pageCtx, search);
+  else if (path === '#/galaxy') renderGalaxyPage(search);
   else if (path.startsWith('#/game/')) renderGame(pageCtx, decodeURIComponent(path.slice(7)));
   else renderHome();
 }
