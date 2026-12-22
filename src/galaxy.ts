@@ -1,6 +1,7 @@
+import { GENRE_FAMILIES, genreOptions } from './data/genres';
 import './galaxy.css';
 import {
-  GALAXY_GENRES, MY_MATCHES, NO_FILTER, clampCamera, flight, frame, groundPoint, isFiltering, lit, mainGenre,
+  MY_MATCHES, NO_FILTER, clampCamera, flight, frame, groundPoint, isFiltering, lit, mainFamily,
   pan, playerSpot, project, seriesTrail, unpack, viewProjection, zoomAt, type Camera, type GalaxyData, type GalaxyFilter, type Vec3,
 } from './galaxyMath';
 import { decades, matchesQuery, normalize, similarGames } from './library';
@@ -184,7 +185,7 @@ function mount(root: HTMLElement, library: Game[], data: GalaxyData, search: str
   const games = library.filter((g) => data.stars[g.id]);
   const positions = games.map((g) => unpack(data.stars[g.id]));
   const indexOf = new Map(games.map((g, i) => [g.id, i]));
-  const genres = games.map(mainGenre);
+  const genres = games.map(mainFamily);
   const byRating = games.map((_, i) => i).sort((a, b) => games[b].ratingCount - games[a].ratingCount);
 
   const stage = $<HTMLElement>('.gx-stage');
@@ -237,7 +238,7 @@ function mount(root: HTMLElement, library: Game[], data: GalaxyData, search: str
   interface Label { el: HTMLElement; pos: Vec3; w: number }
   const labelCounts = new Map<string, number>();
   for (const g of genres) labelCounts.set(g.name, (labelCounts.get(g.name) ?? 0) + 1);
-  const labels: Label[] = GALAXY_GENRES
+  const labels: Label[] = GENRE_FAMILIES
     .filter((g) => data.labels[g.name] && (labelCounts.get(g.name) ?? 0) >= 40)
     .sort((a, b) => labelCounts.get(b.name)! - labelCounts.get(a.name)!)
     .map((g) => {
@@ -511,7 +512,7 @@ function mount(root: HTMLElement, library: Game[], data: GalaxyData, search: str
 
   const chips = $<HTMLElement>('.gx-chips');
   const select2 = (name: string) => $<HTMLSelectElement>(`select[name=${name}]`);
-  select2('genre').insertAdjacentHTML('beforeend', [...new Set(games.flatMap((g) => g.genres))].sort((a, b) => a.localeCompare(b)).map((g) => `<option>${esc(g)}</option>`).join(''));
+  select2('genre').insertAdjacentHTML('beforeend', genreOptions(new Set(games.flatMap((g) => g.genres))));
   select2('decade').insertAdjacentHTML('beforeend', decades(games).reverse().map((d) => `<option value="${d}">${d}s</option>`).join(''));
 
   function applyFilter() {

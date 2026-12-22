@@ -52,9 +52,11 @@ function countBy<K>(items: Iterable<K>): [K, number][] {
 
 /** Genres that usually play best with a mouse (+) or a controller (-). */
 const INPUT_GENRES: Record<string, number> = {
-  'Strategy': 1, 'Real Time Strategy (RTS)': 1.5, 'Turn-based strategy (TBS)': 1, 'Point-and-click': 1.5, 'MOBA': 1.5,
-  'Simulator': 0.5, 'Tactical': 0.5, 'Shooter': 1,
-  'Fighting': -1.5, 'Platform': -1, 'Racing': -1, 'Sport': -1, "Hack and slash/Beat 'em up": -1, 'Arcade': -0.5,
+  'Real-time strategy': 2.5, 'Turn-based strategy': 2, '4X & grand strategy': 2.5, 'Turn-based tactics': 1.5, 'Tower defense': 1, 'MOBA': 2.5,
+  'Point-and-click': 1.5, 'Classic PC RPG': 1.5, 'City builder & tycoon': 1.5, 'Sandbox & building': 0.5, 'Vehicle & job sim': 0.5,
+  'First-person shooter': 1, 'Tactical shooter': 1.5, 'Hero & arena shooter': 1, 'Immersive sim': 1,
+  'Fighting': -1.5, '2D platformer': -1, '3D platformer': -1, 'Metroidvania': -1, 'Run and gun': -1, 'Kart racing': -1, 'Arcade racing': -1,
+  'Sport': -1, 'Extreme sports': -1, 'Hack and slash': -1, "Beat 'em up": -1, 'Soulslike': -1, 'Party': -0.5, 'Arcade': -0.5,
 };
 
 /** -3 (controller) .. +3 (mouse & keyboard) for one game, from where it is available and its genres. */

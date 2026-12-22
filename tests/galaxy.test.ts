@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_DIST, MIN_DIST, NO_FILTER, flight, frame, groundPoint, lit, mainGenre, pan, playerSpot, project, rareLimit,
+  MAX_DIST, MIN_DIST, NO_FILTER, flight, frame, groundPoint, lit, mainFamily, pan, playerSpot, project, rareLimit,
   seriesTrail, unpack, viewProjection, zoomAt, distance, type Camera, type GalaxyData, type Vec3,
 } from '../src/galaxyMath';
 import type { Match } from '../src/scoring';
@@ -13,7 +13,7 @@ const data = read('galaxy.json') as GalaxyData;
 const W = 1200;
 const H = 800;
 const cam: Camera = { target: [1, 0, -2], yaw: 0.6, pitch: 0.6, dist: 12 };
-const game = (id: number, extra: Partial<Game> = {}) => ({ id, name: `G${id}`, genres: ['Adventure'], year: 2005, series: null, ratingCount: 100, ...extra }) as Game;
+const game = (id: number, extra: Partial<Game> = {}) => ({ id, name: `G${id}`, genres: ['Action-adventure'], year: 2005, series: null, ratingCount: 100, ...extra }) as Game;
 
 describe('galaxy.json', () => {
   it('has a star for every game in the library (run npm run build-galaxy if this fails)', () => {
@@ -84,8 +84,8 @@ describe('camera', () => {
 
 describe('what lights up', () => {
   const games = [
-    game(1, { genres: ['Shooter'], year: 1999, ratingCount: 30, series: 'A' }),
-    game(2, { genres: ['Puzzle', 'Adventure'], year: 1991, series: 'A' }),
+    game(1, { genres: ['First-person shooter'], year: 1999, ratingCount: 30, series: 'A' }),
+    game(2, { genres: ['Puzzle', 'Action-adventure'], year: 1991, series: 'A' }),
     game(3, { year: null, series: 'A', ratingCount: 500 }),
     game(4, { genres: ['Puzzle'], year: 2011 }),
   ];
@@ -104,9 +104,9 @@ describe('what lights up', () => {
   it('orders a series by year with undated games last', () => {
     expect(seriesTrail(games, 'A').map((g) => g.id)).toEqual([2, 1, 3]);
   });
-  it('colors a game by its sharpest genre', () => {
-    expect(mainGenre(games[1]).name).toBe('Puzzle');
-    expect(mainGenre(game(9, { genres: [] })).name).toBe('Adventure');
+  it('colors a game by the family of its sharpest genre', () => {
+    expect(mainFamily(games[1]).name).toBe('Puzzle games');
+    expect(mainFamily(game(9, { genres: [] })).name).toBe('Action');
   });
 });
 

@@ -1,3 +1,4 @@
+import { familyOf, GENRE_FAMILIES, inGenre, type GenreFamily } from './data/genres';
 import type { Match } from './scoring';
 import type { Game } from './types';
 
@@ -9,37 +10,16 @@ import type { Game } from './types';
 
 // ---------- Genres ----------
 
-export interface GalaxyGenre { name: string; short: string; hue: number }
-
-/** Checked in this order, so a game's broad tags (Adventure) only decide its color when nothing sharper fits. */
-export const GALAXY_GENRES: GalaxyGenre[] = [
-  { name: 'Shooter', short: 'Shooter', hue: 8 },
-  { name: 'Role-playing (RPG)', short: 'RPG', hue: 275 },
-  { name: 'Platform', short: 'Platform', hue: 95 },
-  { name: 'Puzzle', short: 'Puzzle', hue: 185 },
-  { name: 'Strategy', short: 'Strategy', hue: 215 },
-  { name: 'Simulator', short: 'Simulator', hue: 145 },
-  { name: 'Sport', short: 'Sport', hue: 50 },
-  { name: 'Racing', short: 'Racing', hue: 28 },
-  { name: 'Fighting', short: 'Fighting', hue: 345 },
-  { name: 'Arcade', short: 'Arcade', hue: 310 },
-  { name: "Hack and slash/Beat 'em up", short: "Beat 'em up", hue: 0 },
-  { name: 'Point-and-click', short: 'Point-and-click', hue: 165 },
-  { name: 'Visual Novel', short: 'Visual novel', hue: 325 },
-  { name: 'Music', short: 'Music', hue: 300 },
-  { name: 'Adventure', short: 'Adventure', hue: 235 },
-];
-
-/** The one genre that colors a game's star. */
-export function mainGenre(game: Pick<Game, 'genres'>): GalaxyGenre {
-  return GALAXY_GENRES.find((g) => game.genres.includes(g.name)) ?? GALAXY_GENRES[GALAXY_GENRES.length - 1];
+/** The genre family that colors a game's star: the one of its sharpest genre, which is listed first. */
+export function mainFamily(game: Pick<Game, 'genres'>): GenreFamily {
+  return familyOf(game.genres[0]) ?? GENRE_FAMILIES[1];
 }
 
 // ---------- Star positions ----------
 
 export type Vec3 = [number, number, number];
 
-/** public/galaxy.json: positions in hundredths, keyed by game id, and where each genre is densest. */
+/** public/galaxy.json: positions in hundredths, keyed by game id, and where each genre family is densest. */
 export interface GalaxyData {
   stars: Record<string, Vec3>;
   labels: Record<string, Vec3>;
@@ -198,7 +178,7 @@ export function lit(games: Game[], f: GalaxyFilter, matches: Match[] | null): bo
   const mine = f.mine && matches ? new Set(matches.slice(0, MY_MATCHES).map((m) => m.game.id)) : null;
   const limit = f.rare ? rareLimit(games) : 0;
   return games.map((g) =>
-    (!f.genre || g.genres.includes(f.genre))
+    (!f.genre || inGenre(g, f.genre))
     && (!f.decade || (g.year !== null && Math.floor(g.year / 10) * 10 === Number(f.decade)))
     && (!f.series || g.series === f.series)
     && (!mine || mine.has(g.id))
