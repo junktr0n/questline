@@ -13,6 +13,7 @@
     "fetch-art": "tsx scripts/fetch-art.ts",
     "fetch-links": "tsx scripts/fetch-links.ts",
     "fetch-launch": "tsx scripts/fetch-launch.ts",
+    "fix-genres": "tsx scripts/fix-genres.ts",
     "build-galaxy": "tsx scripts/build-galaxy.ts",
     "apply-overrides": "tsx scripts/apply-overrides.ts",
     "eval-personas": "tsx scripts/eval-personas.ts"

@@ -4,12 +4,14 @@
  *   IGDB_CLIENT_ID=... IGDB_CLIENT_SECRET=... npm run fetch-games
  *
  * Options (env): GAME_LIMIT (default 5000).
- * Overrides for hand-checked games live in scripts/overrides.json (by IGDB slug).
+ * Overrides for hand-checked games live in scripts/overrides.json (by IGDB slug), genre corrections in
+ * scripts/genres.ts and scripts/genre-fixes.json.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AxisId, Game } from '../src/types';
+import { cleanGenres, scoringGenres } from './genres';
 import { scoreTags } from './tag-map';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,7 +30,7 @@ const GAME_TYPES = [0, 4, 8, 9, 10, 11];
 interface IgdbNamed { name: string }
 interface IgdbImage { image_id: string; width?: number; height?: number; alpha_channel?: boolean }
 
-interface IgdbGame {
+export interface IgdbGame {
   id: number;
   name: string;
   slug: string;
@@ -95,15 +97,20 @@ export function pickArt(g: Pick<IgdbGame, 'artworks' | 'screenshots'>): string |
   return artCandidates(g)[0] ?? null;
 }
 
+const names = (xs?: IgdbNamed[]) => (xs ?? []).map((x) => x.name);
+
+/** Every tag that feeds the axis scores, without genres that would skew them. */
+export function gameTags(g: IgdbGame, rawGenres = names(g.genres)): string[] {
+  return [
+    ...scoringGenres(g.slug, rawGenres), ...names(g.themes), ...names(g.game_modes),
+    ...names(g.player_perspectives), ...names(g.keywords),
+  ];
+}
+
 export function toGame(g: IgdbGame): Game | null {
   const platforms = g.platforms ?? [];
   if (platforms.length > 0 && platforms.every((p) => MOBILE_PLATFORMS.has(p))) return null;
-  const names = (xs?: IgdbNamed[]) => (xs ?? []).map((x) => x.name);
-  const tags = [
-    ...names(g.genres), ...names(g.themes), ...names(g.game_modes),
-    ...names(g.player_perspectives), ...names(g.keywords),
-  ];
-  const { axes, confidence } = scoreTags(tags);
+  const { axes, confidence } = scoreTags(gameTags(g));
   return {
     id: g.id,
     name: g.name,
@@ -111,7 +118,7 @@ export function toGame(g: IgdbGame): Game | null {
     year: g.first_release_date ? new Date(g.first_release_date * 1000).getUTCFullYear() : null,
     cover: g.cover ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg` : null,
     art: pickArt(g),
-    genres: names(g.genres),
+    genres: cleanGenres(g.slug, names(g.genres)),
     platforms: platforms.filter((p) => !MOBILE_PLATFORMS.has(p)),
     series: g.franchises?.[0]?.name ?? g.collections?.[0]?.name ?? null,
     ratingCount: g.total_rating_count ?? 0,
