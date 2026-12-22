@@ -1,3 +1,4 @@
+import { inGenre } from './data/genres';
 import { AXIS_IDS } from './data/axes';
 import type { Match } from './scoring';
 import type { AxisId, AxisScores, Game } from './types';
@@ -101,7 +102,7 @@ export const decadeOf = (year: number | null) => (year ? Math.floor(year / 10) *
 export function browse(games: Game[], q: BrowseQuery, matchOf?: (g: Game) => number): Game[] {
   const decade = q.decade ? Number(q.decade) : null;
   const list = games.filter((g) =>
-    (!q.genre || g.genres.includes(q.genre))
+    (!q.genre || inGenre(g, q.genre))
     && (!q.series || g.series === q.series)
     && (!q.platform || onFamily(g, q.platform))
     && (decade === null || decadeOf(g.year) === decade)
@@ -198,7 +199,7 @@ export interface GenreFit { genre: string; slug: string; fit: number; best: Matc
 
 /**
  * How well each genre suits a player: the average match % of the genre's `topK` best matches for them.
- * Using the best few (not all games) keeps big genres like Adventure from being dragged to the middle.
+ * Using the best few (not all games) keeps big genres from being dragged to the middle.
  */
 export function genreFit(matches: Match[], minGames = 5, topK = 10): GenreFit[] {
   const best = new Map<string, Match[]>();

@@ -5,13 +5,13 @@
  *
  * Options (env): GAME_LIMIT (default 5000).
  * Overrides for hand-checked games live in scripts/overrides.json (by IGDB slug), genre corrections in
- * scripts/genres.ts and scripts/genre-fixes.json.
+ * scripts/narrow-genres.json.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AxisId, Game } from '../src/types';
-import { cleanGenres, scoringGenres } from './genres';
+import { cleanGenres, narrowGenres } from './genres';
 import { scoreTags } from './tag-map';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -99,18 +99,17 @@ export function pickArt(g: Pick<IgdbGame, 'artworks' | 'screenshots'>): string |
 
 const names = (xs?: IgdbNamed[]) => (xs ?? []).map((x) => x.name);
 
-/** Every tag that feeds the axis scores, without genres that would skew them. */
-export function gameTags(g: IgdbGame, rawGenres = names(g.genres)): string[] {
-  return [
-    ...scoringGenres(g.slug, rawGenres), ...names(g.themes), ...names(g.game_modes),
-    ...names(g.player_perspectives), ...names(g.keywords),
-  ];
+/** A game's genres (src/data/genres.ts) and axis scores, worked out from its IGDB tags. */
+export function sortAndScore(g: IgdbGame): Pick<Game, 'genres' | 'axes' | 'confidence'> {
+  const [themes, modes, perspectives, keywords] = [g.themes, g.game_modes, g.player_perspectives, g.keywords].map(names);
+  const genres = narrowGenres({ slug: g.slug, genres: cleanGenres(g.slug, names(g.genres)), themes, modes, perspectives, keywords });
+  return { genres, ...scoreTags([...themes, ...modes, ...perspectives, ...keywords], genres) };
 }
 
 export function toGame(g: IgdbGame): Game | null {
   const platforms = g.platforms ?? [];
   if (platforms.length > 0 && platforms.every((p) => MOBILE_PLATFORMS.has(p))) return null;
-  const { axes, confidence } = scoreTags(gameTags(g));
+  const { genres, axes, confidence } = sortAndScore(g);
   return {
     id: g.id,
     name: g.name,
@@ -118,7 +117,7 @@ export function toGame(g: IgdbGame): Game | null {
     year: g.first_release_date ? new Date(g.first_release_date * 1000).getUTCFullYear() : null,
     cover: g.cover ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg` : null,
     art: pickArt(g),
-    genres: cleanGenres(g.slug, names(g.genres)),
+    genres,
     platforms: platforms.filter((p) => !MOBILE_PLATFORMS.has(p)),
     series: g.franchises?.[0]?.name ?? g.collections?.[0]?.name ?? null,
     ratingCount: g.total_rating_count ?? 0,

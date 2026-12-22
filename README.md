@@ -21,9 +21,9 @@ npm run typecheck
 IGDB_CLIENT_ID=... IGDB_CLIENT_SECRET=... npm run fetch-games
 ```
 
-This pulls the ~5,000 most-rated non-mobile games and scores each on the 12 axes from its IGDB genres, themes, modes and keywords (`scripts/tag-map.ts`). Hand corrections go in `scripts/overrides.json`, keyed by IGDB slug.
+This pulls the ~5,000 most-rated non-mobile games and scores each on the 12 axes from its genres and its IGDB themes, modes and keywords (`scripts/tag-map.ts`). Hand corrections go in `scripts/overrides.json`, keyed by IGDB slug.
 
-IGDB's genre tags list anything a game contains, so `scripts/genres.ts` narrows them to what a game mainly is, and `scripts/genre-fixes.json` holds the hand-checked corrections (`remove` / `add`, by IGDB slug). After editing either, run `npm run fix-genres` and then `npm run build-galaxy`.
+IGDB's genres are crowd-sourced and very wide, so games get our own narrower genres instead (`src/data/genres.ts`, grouped in families). `scripts/genres.ts` works them out from the IGDB tags, and `scripts/narrow-genres.json` holds the hand-checked ones by IGDB slug, which win. What each genre adds to the 12 axes is in `scripts/genre-axes.ts`. After editing any of these, run `npm run fix-genres` and then `npm run build-galaxy`.
 
 `public/galaxy.json` holds each game's fixed spot in the game galaxy (`#/galaxy`). It is made from `games.json`, so run `npm run build-galaxy` after anything that changes the games, their genres or their scores. A test fails if a game has no star.
 

@@ -1919,8 +1919,9 @@ a.btn { display: inline-block; text-decoration: none; }
 .fit-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(180deg, #c8f78f 0%, #86d92c 46%, #5cb514 54%, #7fd12d 100%); }
 .fit-list b { font-family: var(--font-display); text-align: right; color: var(--accent-strong); }
 
-.genre-dot .cmp-dot { width: var(--s); height: var(--s); background: var(--accent); opacity: 0.85; box-shadow: 0 0 0 2px var(--glass-strong), 0 0 10px var(--accent-glow); }
+.genre-dot .cmp-dot { width: var(--s); height: var(--s); background: hsl(var(--h) 72% 50%); opacity: 0.85; box-shadow: 0 0 0 2px var(--glass-strong), 0 0 10px var(--accent-glow); }
 .genre-dot { justify-content: center; }
+.genre-dot .cmp-dot { pointer-events: auto; }
 .genre-dot .cmp-label { font-size: clamp(0.55rem, 2.3cqi, 0.74rem); }
 .genre-dot.lbl-left .cmp-label { left: auto; right: calc(100% + 5px); }
 .genre-dot.lbl-up .cmp-label, .genre-dot.lbl-down .cmp-label { left: 50%; transform: translateX(-50%); }
@@ -1939,6 +1940,9 @@ a.btn { display: inline-block; text-decoration: none; }
 .genre-body strong { font-family: var(--font-display); font-size: 1.15rem; line-height: 1.15; }
 .genre-meta { font-size: 0.85rem; color: var(--muted); }
 .genre-meta b { color: var(--accent-strong); }
+
+.genre-family { margin: 26px 0 12px; font-size: 1.15rem; }
+.section-lead + .genre-family { margin-top: 0; }
 
 /* ---------- Genre and game detail ---------- */
 

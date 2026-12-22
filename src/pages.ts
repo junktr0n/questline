@@ -1,3 +1,4 @@
+import { familyOf, GENRE_FAMILIES, genreOptions } from './data/genres';
 import { AXES } from './data/axes';
 import { ARCHETYPES, rankArchetypes, type Archetype } from './data/archetypes';
 import { POLE_ICONS, ALL_ROUNDER_ICON, titleIcon } from './data/titleIcons';
@@ -343,7 +344,9 @@ export function renderGenres(ctx: PageContext) {
     const fitOf = new Map(fits?.map((f) => [f.genre, f.fit]) ?? []);
     const fav = mine ? favorites(mine.matches) : null;
     const favStats = fav?.genre ? all.find((s) => s.name === fav.genre) : undefined;
-    const sorted = fits ? [...all].sort((a, b) => (fitOf.get(b.name) ?? 0) - (fitOf.get(a.name) ?? 0)) : all;
+    const groups = fits
+      ? [{ title: '', list: [...all].sort((a, b) => (fitOf.get(b.name) ?? 0) - (fitOf.get(a.name) ?? 0)) }]
+      : GENRE_FAMILIES.map((f) => ({ title: f.name, list: all.filter((s) => f.genres.includes(s.name)) }));
 
     const yours = fits && last
       ? `
@@ -379,18 +382,18 @@ export function renderGenres(ctx: PageContext) {
     const zoom = Math.min(zx, zy);
     const zoomed = (p: CompassPoint) => ({ x: p.x * zx, y: p.y * zy });
     const placed = points.map(zoomed);
-    const sides = placeLabels(placed, all.map((s) => shortGenre(s.name)));
+    const sides = placeLabels(placed, all.map((s) => s.name));
     const dots = all.map((s, i) => {
       const p = placed[i];
       const size = 7 + Math.sqrt(s.share) * 26;
-      return `<li class="cmp-ref genre-dot lbl-${sides[i]}" style="${cmpPos(p)};--s:${size.toFixed(1)}px"><span class="cmp-dot"></span><span class="cmp-label">${esc(shortGenre(s.name))}</span></li>`;
+      return `<li class="cmp-ref genre-dot lbl-${sides[i]}" style="${cmpPos(p)};--s:${size.toFixed(1)}px;--h:${familyOf(s.name)?.hue ?? 210}" title="${esc(s.name)}"><span class="cmp-dot"></span>${sides[i] === 'none' ? '' : `<span class="cmp-label">${esc(s.name)}</span>`}</li>`;
     }).join('');
 
     app.querySelector('#genres-body')!.innerHTML = `
       ${yours}
       <section aria-labelledby="g-map">
         <h2 id="g-map">The genre map</h2>
-        <p class="section-lead">Each dot is the average of every game in a genre, placed on the gaming compass. Bigger dots are bigger genres. Every genre holds all kinds of games, so their averages huddle near the middle: this map is zoomed in about ${Math.round(zoom)}× or more to pull them apart, so read it as which way each genre leans, not how far.</p>
+        <p class="section-lead">Each dot is the average of every game in a genre, placed on the gaming compass. Bigger dots are bigger genres, and colors are families (shooters are red, RPGs purple). Names that don't fit show when you hover a dot. Every genre holds all kinds of games, so their averages huddle near the middle: this map is zoomed in about ${Math.round(zoom)}× or more to pull them apart, so read it as which way each genre leans, not how far.</p>
         <div class="cmp-wrap">
           ${compassPlane('Gaming compass with the average spot of each genre', `<ul class="cmp-dots" aria-hidden="true">${dots}</ul>`)}
           <article class="side-card">
@@ -403,8 +406,9 @@ export function renderGenres(ctx: PageContext) {
       </section>
       <section aria-labelledby="g-all">
         <h2 id="g-all">All ${all.length} genres</h2>
-        <p class="section-lead">${fits ? 'Sorted by how well they fit you.' : 'Biggest first.'} The tags under each one are where it differs most from the library average. A game can be in more than one genre.</p>
-        <ul class="genre-grid">${sorted.map((s) => genreTile(s, arts.get(s.name) ?? null, fitOf.get(s.name))).join('')}</ul>
+        <p class="section-lead">${fits ? 'Sorted by how well they fit you.' : 'Grouped by family, biggest first.'} The tags under each one are where it differs most from the library average. A game can be in more than one genre.</p>
+        ${groups.map(({ title, list }) => `${title ? `<h3 class="genre-family">${esc(title)}</h3>` : ''}
+        <ul class="genre-grid">${list.map((s) => genreTile(s, arts.get(s.name) ?? null, fitOf.get(s.name))).join('')}</ul>`).join('')}
       </section>
       <footer class="credits">Game data and images from <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>.</footer>`;
   }, () => { if (ctx.stillOn(hash)) app.querySelector('#genres-body')!.innerHTML = failBlock(); });
@@ -420,11 +424,15 @@ const fitWidth = (fit: number, fits: { fit: number }[]) => {
 const fitRow = (f: { genre: string; slug: string; fit: number }, rank: number, fits: { fit: number }[]) => `
                 <li><a href="#/genres/${esc(f.slug)}"><span class="fit-rank">${rank}</span><span class="fit-name">${esc(f.genre)}</span><span class="fit-bar"><i style="width:${fitWidth(f.fit, fits).toFixed(1)}%"></i></span><b>${Math.round(f.fit)}%</b></a></li>`;
 
-type LabelSide = 'right' | 'left' | 'up' | 'down';
+/** How much of a label may cover its neighbors (square plane units) before it is left out. */
+const MAX_LABEL_COST = 4;
+
+type LabelSide = 'right' | 'left' | 'up' | 'down' | 'none';
 
 /**
  * Greedy label placement on the compass (plane units, 0-100 each way): biggest genres first, each label
- * takes the side (right, left, above, below) that overlaps the fewest labels and dots placed so far.
+ * takes the side (right, left, above, below) that overlaps the fewest labels and dots placed so far, or
+ * is left out ('none') when it would cover something on every side.
  */
 export function placeLabels(points: CompassPoint[], labels: string[]): LabelSide[] {
   const pos = points.map((p) => ({ x: Math.min(96, Math.max(4, 50 + p.x)), y: Math.min(96, Math.max(4, 50 - p.y)) }));
@@ -433,7 +441,7 @@ export function placeLabels(points: CompassPoint[], labels: string[]): LabelSide
   const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
   const out: LabelSide[] = [];
   labels.forEach((label, i) => {
-    const w = label.length * 1.55 + 1;
+    const w = label.length * 1.7 + 1;
     const h = 3.6;
     const { x, y } = pos[i];
     const options: [LabelSide, Box][] = [
@@ -449,18 +457,12 @@ export function placeLabels(points: CompassPoint[], labels: string[]): LabelSide
       const cost = boxes.reduce((sum, b, j) => sum + (j === i ? 0 : overlap(box, b)), 0) + outside * 20 + (side === 'right' ? 0 : 0.5);
       if (cost < bestCost) { bestCost = cost; best = [side, box]; }
     }
-    out.push(best[0]);
-    boxes.push(best[1]);
+    const fits = bestCost < MAX_LABEL_COST;
+    out.push(fits ? best[0] : 'none');
+    if (fits) boxes.push(best[1]);
   });
   return out;
 }
-
-const shortGenre = (name: string) => name
-  .replace('Role-playing (RPG)', 'RPG')
-  .replace("Hack and slash/Beat 'em up", "Hack & slash")
-  .replace('Turn-based strategy (TBS)', 'Turn-based')
-  .replace('Real Time Strategy (RTS)', 'RTS')
-  .replace('Card & Board Game', 'Card & board');
 
 function favoriteGenreCard(s: GenreStats, games: Match[]): string {
   const best = games[0]?.game;
@@ -472,7 +474,7 @@ function favoriteGenreCard(s: GenreStats, games: Match[]): string {
               <div class="pills"><span class="pill">Favorite genre</span><span class="pill solid">${games.length} of your top 50</span></div>
               <h3>${esc(s.name)}</h3>
               <p>${esc(s.name)} shows up in your top matches far more than its usual share of the library (${(s.share * 100).toFixed(0)}%).${best ? ` Your best match in it is ${esc(best.name)}.` : ''}</p>
-              <a class="btn" href="#/genres/${esc(s.slug)}">Explore ${esc(shortGenre(s.name))}</a>
+              <a class="btn" href="#/genres/${esc(s.slug)}">Explore ${esc(s.name)}</a>
             </div>
           </article>`;
 }
@@ -538,7 +540,7 @@ export function renderGenre(ctx: PageContext, slug: string) {
       </header>
       <div class="detail-grid">
         <section class="detail-main" aria-labelledby="gd-profile">
-          <h2 id="gd-profile">How ${esc(shortGenre(s.name))} games play</h2>
+          <h2 id="gd-profile">How ${esc(s.name)} games play</h2>
           <p class="section-lead">The average of all ${fmt(s.count)} games on each of the 12 axes.</p>
           <ul class="axes grid one">${AXES.map((a) => axisRow(a.id, profile)).join('')}</ul>
         </section>
@@ -559,7 +561,7 @@ export function renderGenre(ctx: PageContext, slug: string) {
           ${fit ? `
           <article class="side-card">
             <div class="side-body">
-              <span class="pill">Your best ${esc(shortGenre(s.name))} matches</span>
+              <span class="pill">Your best ${esc(s.name)} matches</span>
               <ol class="mini-list">${fit.best.slice(0, 5).map((m) => `<li><a href="#/game/${esc(m.game.slug)}">${esc(m.game.name)}</a><b>${Math.round(m.match)}%</b></li>`).join('')}</ol>
             </div>
           </article>` : ''}
@@ -567,7 +569,7 @@ export function renderGenre(ctx: PageContext, slug: string) {
       </div>
       <section aria-labelledby="gd-games">
         <div class="section-row">
-          <h2 id="gd-games">Most-rated ${esc(shortGenre(s.name))} games</h2>
+          <h2 id="gd-games">Most-rated ${esc(s.name)} games</h2>
           <a class="btn" href="#/games${queryString({ ...EMPTY_QUERY, genre: s.name })}">Browse all ${fmt(s.count)}</a>
         </div>
         <ul class="gtiles">${s.games.slice(0, 12).map((g) => gameTile(g, mine ? `${Math.round(mine.byId.get(g.id) ?? 0)}%` : undefined)).join('')}</ul>
@@ -626,8 +628,7 @@ export function renderBrowse(ctx: PageContext, search: string) {
   ctx.loadGames().then((games) => {
     if (!grid.isConnected) return;
     const all = stats(games);
-    field('genre').insertAdjacentHTML('beforeend', [...all].sort((a, b) => a.name.localeCompare(b.name))
-      .map((s) => `<option value="${esc(s.name)}"${s.name === query.genre ? ' selected' : ''}>${esc(s.name)}</option>`).join(''));
+    field('genre').insertAdjacentHTML('beforeend', genreOptions(new Set(all.map((s) => s.name)), query.genre));
     field('decade').insertAdjacentHTML('beforeend', decades(games).reverse()
       .map((d) => `<option value="${d}"${String(d) === query.decade ? ' selected' : ''}>${d}s</option>`).join(''));
     const mine = myMatches(games);

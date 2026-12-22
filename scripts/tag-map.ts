@@ -1,11 +1,13 @@
 import { AXIS_IDS } from '../src/data/axes';
 import type { AxisId, AxisScores } from '../src/types';
+import { GENRE_AXES } from './genre-axes';
 
 type Effects = Partial<Record<AxisId, number>>;
 
 /**
- * IGDB genres, themes, game modes, player perspectives and keywords -> axis values (0-100).
- * Keys are lowercase. A game's axis score is the mean of the values its tags give that axis.
+ * IGDB themes, game modes, player perspectives and keywords -> axis values (0-100).
+ * Keys are lowercase. A game's axis score is the mean of the values its tags and genres
+ * (genre-axes.ts) give that axis.
  */
 export const TAG_MAP: Record<string, Effects> = {
   // Game modes
@@ -15,31 +17,6 @@ export const TAG_MAP: Record<string, Effects> = {
   'split screen': { social: 80, commitment: 35 },
   'massively multiplayer online (mmo)': { social: 90, commitment: 90, replay: 85 },
   'battle royale': { social: 85, rivalry: 95, pace: 25, replay: 90, mood: 75 },
-
-  // Genres
-  fighting: { rivalry: 85, pace: 15, commitment: 35, narrative: 20 },
-  shooter: { pace: 20, mood: 70 },
-  music: { pace: 15, commitment: 25, narrative: 20, art: 70 },
-  platform: { pace: 30, freedom: 25, art: 70 },
-  puzzle: { pace: 80, mood: 25, social: 20 },
-  racing: { pace: 20, narrative: 15, setting: 25, commitment: 35 },
-  'real time strategy (rts)': { pace: 70, rivalry: 70, commitment: 70 },
-  'role-playing (rpg)': { narrative: 75, commitment: 85, pace: 65, setting: 75 },
-  simulator: { art: 30, setting: 20, pace: 65, mood: 30 },
-  sport: { rivalry: 75, setting: 15, narrative: 10, replay: 75 },
-  strategy: { pace: 90, commitment: 75 },
-  'turn based strategy (tbs)': { pace: 95, commitment: 75 },
-  tactical: { pace: 85 },
-  "hack and slash/beat 'em up": { pace: 15, narrative: 35 },
-  'quiz/trivia': { pace: 50, commitment: 10, social: 70 },
-  pinball: { pace: 15, commitment: 10, narrative: 5 },
-  adventure: { narrative: 70, freedom: 55 },
-  arcade: { pace: 15, commitment: 15, narrative: 15, replay: 70 },
-  'visual novel': { narrative: 95, pace: 60, art: 85, challenge: 15 },
-  'card & board game': { pace: 85, replay: 75, rivalry: 65 },
-  moba: { social: 90, rivalry: 95, replay: 95, commitment: 80, pace: 45, narrative: 15 },
-  "point-and-click": { narrative: 85, pace: 70, challenge: 35, freedom: 30 },
-  indie: { art: 70 },
 
   // Themes
   action: { pace: 25 },
@@ -202,7 +179,7 @@ export interface TaggedGame {
 /** Evidence needed before an axis counts as fully confident. */
 const FULL_CONFIDENCE_TAGS = 2;
 
-export function scoreTags(tags: string[]): { axes: AxisScores; confidence: AxisScores } {
+export function scoreTags(tags: string[], genres: string[] = []): { axes: AxisScores; confidence: AxisScores } {
   const values = Object.fromEntries(AXIS_IDS.map((id) => [id, [] as number[]])) as Record<AxisId, number[]>;
   const unique = new Set(tags.map((t) => t.toLowerCase().trim()));
   const hasSinglePlayer = unique.has('single player');
@@ -210,6 +187,9 @@ export function scoreTags(tags: string[]): { axes: AxisScores; confidence: AxisS
     const effects = (hasSinglePlayer && MIXED_MODE[tag]) || TAG_MAP[tag];
     if (!effects) continue;
     for (const [axis, value] of Object.entries(effects) as [AxisId, number][]) values[axis].push(value);
+  }
+  for (const genre of genres) {
+    for (const [axis, value] of Object.entries(GENRE_AXES[genre] ?? {}) as [AxisId, number][]) values[axis].push(value);
   }
   const axes = {} as AxisScores;
   const confidence = {} as AxisScores;

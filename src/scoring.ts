@@ -101,7 +101,7 @@ const MIN_AXIS_WEIGHT = 0.2;
 /** Low-evidence game axes count at half weight. */
 const MIN_CONFIDENCE = 0.5;
 /** Well-known games get up to this many match points, so results stay recognizable. */
-const POPULARITY_BONUS = 6;
+const POPULARITY_BONUS = 12;
 /** 2 = root-mean-square gap, so one big mismatch hurts more than several small ones. */
 const GAP_POWER = 2;
 // Tuned against scripts/personas.ts with `npm run eval-personas`.
@@ -162,7 +162,7 @@ const MIN_GENRE_GAMES = 3;
 /**
  * Favorite genre and series from the top matches.
  * Genre: sum the match % of the top games listed under each genre, then divide by that genre's share
- * of the whole library (`matches` holds every game), so broad genres like Adventure don't win every time.
+ * of the whole library (`matches` holds every game), so big genres don't win every time.
  * Only genres with at least 3 games in the top matches count.
  * Series: the highest summed match %, counting a series only if at least 2 of its games are in the top matches.
  */
