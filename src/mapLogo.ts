@@ -208,15 +208,76 @@ export function drawMapLogo(ctx: CanvasRenderingContext2D, width: number, height
   ctx.fill();
 }
 
-/** Draw the logo into its canvas and keep it turning while it can be seen. */
+/** The unhurried turn of a logo nobody is touching, in radians a second. */
+export const IDLE_SPEED = (Math.PI * 2) / TURN_SECONDS;
+export const TOP_SPEED = 26;
+const PUSH = 4;
+
+/** How the map turns: idling, hurrying on hover, or coasting after a click or a flick. */
+export class Spin {
+  angle = START_ANGLE;
+  speed = IDLE_SPEED;
+  hover = false;
+  held = false;
+  private coasting = false;
+  private flick = 0;
+  private movedAt = 0;
+
+  /** One click: a push in the direction it already turns. Clicks add up. */
+  push() {
+    this.setSpeed(this.speed + (this.speed < 0 ? -PUSH : PUSH));
+  }
+
+  grab(now: number) {
+    this.held = true;
+    this.flick = 0;
+    this.movedAt = now;
+  }
+
+  /** Turn by hand. `turn` is in radians and `now` in milliseconds. */
+  drag(turn: number, now: number) {
+    const dt = Math.max(1, now - this.movedAt) / 1000;
+    this.movedAt = now;
+    this.angle += turn;
+    this.flick = this.flick * 0.4 + (turn / dt) * 0.6;
+  }
+
+  /** Let go: keep the speed of the flick, or stop if the hand had stopped first. */
+  release(now: number) {
+    this.held = false;
+    this.setSpeed(now - this.movedAt > 90 ? 0 : this.flick);
+  }
+
+  step(dt: number) {
+    if (this.held) return;
+    const rest = (this.speed < 0 ? -1 : 1) * IDLE_SPEED * (this.hover && !this.coasting ? 5 : 1);
+    // Hovering responds at once; a spun map takes its time to settle.
+    this.speed += (rest - this.speed) * (1 - Math.exp(-dt / (this.coasting ? 2.4 : 0.25)));
+    this.angle = (this.angle + this.speed * dt) % (Math.PI * 2);
+  }
+
+  /** The pointer left: hovering may hurry the map again next time. */
+  leave() {
+    this.hover = false;
+    if (Math.abs(this.speed) < IDLE_SPEED * 5) this.coasting = false;
+  }
+
+  private setSpeed(speed: number) {
+    this.speed = Math.max(-TOP_SPEED, Math.min(TOP_SPEED, speed));
+    this.coasting = true;
+  }
+}
+
+/**
+ * Draw the logo into its canvas and keep it turning while it can be seen.
+ * Click it to spin it faster; drag it to spin, slow, stop or reverse it.
+ */
 export function mountMapLogo(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const link = canvas.closest('a') ?? canvas;
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let angle = START_ANGLE;
-  let speed = 1;
-  let hurry = false;
+  const spin = new Spin();
   let visible = true;
   let last = 0;
   let frame = 0;
@@ -227,16 +288,16 @@ export function mountMapLogo(canvas: HTMLCanvasElement) {
     const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
     if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawMapLogo(ctx, w, h, angle);
+    drawMapLogo(ctx, w, h, spin.angle);
   };
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
-    // About 30 frames a second is plenty for a slow turn.
-    if (now - last < 30) return;
+    // About 30 frames a second is plenty for a slow turn; a fast one gets them all.
+    const calm = !spin.held && Math.abs(spin.speed) < IDLE_SPEED * 6;
+    if (calm && now - last < 30) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
-    speed += ((hurry ? 5 : 1) - speed) * Math.min(1, dt * 5);
-    angle = (angle + (dt * speed * Math.PI * 2) / TURN_SECONDS) % (Math.PI * 2);
+    spin.step(dt);
     draw();
   };
   const update = () => {
@@ -245,8 +306,49 @@ export function mountMapLogo(canvas: HTMLCanvasElement) {
     else draw();
   };
 
-  link.addEventListener('pointerenter', () => { hurry = true; });
-  link.addEventListener('pointerleave', () => { hurry = false; });
+  let pointer: number | null = null;
+  let fromX = 0;
+  let lastX = 0;
+  let dragged = false;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (pointer !== null || e.button !== 0) return;
+    pointer = e.pointerId;
+    fromX = lastX = e.clientX;
+    dragged = false;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== pointer) return;
+    if (!dragged) {
+      if (Math.abs(e.clientX - fromX) < 4) return;
+      dragged = true;
+      canvas.setPointerCapture(e.pointerId);
+      canvas.classList.add('held');
+      spin.grab(e.timeStamp);
+    }
+    // The near edge follows the pointer.
+    spin.drag(-(e.clientX - lastX) / (canvas.clientWidth / 2 / 1.46), e.timeStamp);
+    lastX = e.clientX;
+    if (still.matches) draw();
+  });
+  const letGo = (e: PointerEvent) => {
+    if (e.pointerId !== pointer) return;
+    pointer = null;
+    canvas.classList.remove('held');
+    if (dragged) spin.release(e.timeStamp);
+  };
+  window.addEventListener('pointerup', letGo);
+  window.addEventListener('pointercancel', letGo);
+  canvas.addEventListener('click', (e) => {
+    // A drag is play, not a click on the home link.
+    if (dragged) e.preventDefault();
+    else spin.push();
+    dragged = false;
+  });
+  link.addEventListener('dragstart', (e) => e.preventDefault());
+
+  link.addEventListener('pointerenter', (e) => { if ((e as PointerEvent).pointerType === 'mouse') spin.hover = true; });
+  link.addEventListener('pointerleave', () => spin.leave());
   still.addEventListener('change', update);
   window.addEventListener('resize', draw);
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(canvas);
