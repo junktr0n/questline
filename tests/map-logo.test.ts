@@ -61,4 +61,15 @@ describe('spinning the map logo', () => {
     flick(spin, 8, 200);
     expect(spin.speed).toBe(0);
   });
+
+  it('stands still while it is held, and a quick click carries on from before', () => {
+    const spin = new Spin();
+    spin.push();
+    const { angle, speed } = spin;
+    spin.grab(0);
+    run(spin, 1);
+    expect(spin.angle).toBe(angle);
+    spin.resume();
+    expect(spin.speed).toBe(speed);
+  });
 });
