@@ -164,6 +164,7 @@ a { color: var(--accent); }
   align-items: center;
   gap: 12px;
   text-decoration: none;
+  -webkit-user-drag: none;
 }
 .brand-name {
   font-family: var(--font-display);

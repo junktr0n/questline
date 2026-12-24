@@ -212,6 +212,8 @@ export function drawMapLogo(ctx: CanvasRenderingContext2D, width: number, height
 export const IDLE_SPEED = (Math.PI * 2) / TURN_SECONDS;
 export const TOP_SPEED = 26;
 const PUSH = 4;
+/** A press longer than this holds the map; a shorter one is a click. */
+const HOLD_MS = 300;
 
 /** How the map turns: idling, hurrying on hover, or coasting after a click or a flick. */
 export class Spin {
@@ -240,6 +242,11 @@ export class Spin {
     this.movedAt = now;
     this.angle += turn;
     this.flick = this.flick * 0.4 + (turn / dt) * 0.6;
+  }
+
+  /** Let go of a press that was only a click: carry on as before. */
+  resume() {
+    this.held = false;
   }
 
   /** Let go: keep the speed of the flick, or stop if the hand had stopped first. */
@@ -309,23 +316,24 @@ export function mountMapLogo(canvas: HTMLCanvasElement) {
   let pointer: number | null = null;
   let fromX = 0;
   let lastX = 0;
-  let dragged = false;
+  let pressedAt = 0;
+  /** True once a press has become play (a drag or a hold) and not a click. */
+  let played = false;
 
   canvas.addEventListener('pointerdown', (e) => {
     if (pointer !== null || e.button !== 0) return;
     pointer = e.pointerId;
     fromX = lastX = e.clientX;
-    dragged = false;
+    pressedAt = e.timeStamp;
+    played = false;
+    // Pressing takes hold of the map at once, before any movement.
+    spin.grab(e.timeStamp);
+    canvas.setPointerCapture(e.pointerId);
+    canvas.classList.add('held');
   });
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId !== pointer) return;
-    if (!dragged) {
-      if (Math.abs(e.clientX - fromX) < 4) return;
-      dragged = true;
-      canvas.setPointerCapture(e.pointerId);
-      canvas.classList.add('held');
-      spin.grab(e.timeStamp);
-    }
+    if (Math.abs(e.clientX - fromX) >= 4) played = true;
     // The near edge follows the pointer.
     spin.drag(-(e.clientX - lastX) / (canvas.clientWidth / 2 / 1.46), e.timeStamp);
     lastX = e.clientX;
@@ -335,16 +343,19 @@ export function mountMapLogo(canvas: HTMLCanvasElement) {
     if (e.pointerId !== pointer) return;
     pointer = null;
     canvas.classList.remove('held');
-    if (dragged) spin.release(e.timeStamp);
+    if (e.type === 'pointerup' && e.timeStamp - pressedAt > HOLD_MS) played = true;
+    if (played) spin.release(e.timeStamp);
+    else spin.resume();
   };
   window.addEventListener('pointerup', letGo);
   window.addEventListener('pointercancel', letGo);
   canvas.addEventListener('click', (e) => {
-    // A drag is play, not a click on the home link.
-    if (dragged) e.preventDefault();
+    // A drag or a hold is play, not a click on the home link.
+    if (played) e.preventDefault();
     else spin.push();
-    dragged = false;
+    played = false;
   });
+  // Without this the browser drags a preview of the link instead.
   link.addEventListener('dragstart', (e) => e.preventDefault());
 
   link.addEventListener('pointerenter', (e) => { if ((e as PointerEvent).pointerType === 'mouse') spin.hover = true; });
