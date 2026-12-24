@@ -3,14 +3,13 @@
  * came from, and a few events (quiz started, quiz finished, link shared). It sets no cookies and
  * keeps no personal data, so the site needs no cookie banner.
  *
- * Off until GOATCOUNTER_CODE is filled in: with an empty code nothing loads and nothing is sent.
- * To turn it on, make a free GoatCounter site and put its code here (the "questline" in
- * questline.goatcounter.com).
+ * The stats are at https://questline.goatcounter.com. Set GOATCOUNTER_CODE to '' to turn them off:
+ * with an empty code nothing loads and nothing is sent.
  *
  * To see which posts bring people in, add ?ref=<where> to links you post, for example
  * https://junktr0n.github.io/questline/?ref=reddit
  */
-export const GOATCOUNTER_CODE = '';
+export const GOATCOUNTER_CODE = 'questline';
 
 interface GoatCounter {
   no_onload?: boolean;
