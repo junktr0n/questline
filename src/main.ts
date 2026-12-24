@@ -15,6 +15,7 @@ import { TRAIT_IDS } from './data/traits';
 import { compassPoint, findLandmarks, isCentrist, quadrantOf, sideLabel, QUADRANTS, type CompassPoint } from './compass';
 import { openCardDialog } from './cardDialog';
 import { mountExampleCards } from './exampleCards';
+import { mountMapLogo } from './mapLogo';
 import type { CardData } from './shareCard';
 import { clickAndClash, codeFromLink, compareHash, compatibility, inviteHash, parseInviteRoute, parseResultsRoute, peekPendingInvite, savePendingInvite, sharedGames, takePendingInvite, verdict, NAME_MAX, type AxisCompare } from './compare';
 import { ARCHETYPES, rankArchetypes } from './data/archetypes';
@@ -25,6 +26,7 @@ import { renderBrowse, renderGame, renderGenre, renderGenres, renderTypes, type 
 import { AXIS_HUE, archHue, archIcon, archMarker, artUrl, axisRow, cmpPos, esc, gameLinkChip, pctText } from './ui';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
+mountMapLogo(document.querySelector<HTMLCanvasElement>('#map-logo')!);
 
 // ---------- Game data (loaded in the background while the quiz is taken) ----------
 
