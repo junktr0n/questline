@@ -70,6 +70,10 @@ describe('games.json genres', () => {
     expect(genresOf('hollow-knight')).toEqual(['Metroidvania']);
     expect(genresOf('stardew-valley')).toEqual(['Life & farming sim']);
     expect(genresOf('street-fighter-ii')).toEqual(['Fighting']);
+    expect(genresOf('the-last-of-us')).toEqual(['Cinematic adventure', 'Third-person shooter']);
+    expect(genresOf('resident-evil-2')).toEqual(['Survival horror']);
+    expect(genresOf('soma')).toEqual(['Psychological horror']);
+    expect(genresOf('dead-by-daylight')).toEqual(['Multiplayer horror']);
   });
 });
 
