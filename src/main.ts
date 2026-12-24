@@ -8,6 +8,8 @@ import { axisIcon } from './data/axisIcons';
 import { ALL_ROUNDER_ICON, POLE_ICONS, titleIcon } from './data/titleIcons';
 import { funFacts, type FactTraits, type FunFact } from './funFacts';
 import { decodeScores, encodeScores } from './share';
+import { clearProgress, loadProgress, saveProgress } from './progress';
+import { countEvent, startStats } from './stats';
 import { interleave } from './quizOrder';
 import { glideOrb, keepQuestMap, questMap } from './questMap';
 import { compassPath, liveCompass, updateLiveCompass } from './liveCompass';
@@ -59,18 +61,17 @@ const QUIZZES: Record<Mode, QuizDef> = {
 
 interface QuizState { index: number; answers: Answers }
 
+// Kept in localStorage (src/progress.ts), so closing the tab mid-quiz doesn't lose the answers.
 function loadState(mode: Mode): QuizState {
-  try {
-    const raw = sessionStorage.getItem(QUIZZES[mode].storageKey);
-    if (raw) return JSON.parse(raw) as QuizState;
-  } catch { /* storage unavailable */ }
+  const saved = loadProgress<QuizState>(QUIZZES[mode].storageKey);
+  if (saved && Number.isInteger(saved.index) && saved.index >= 0 && saved.answers && typeof saved.answers === 'object') return saved;
   return { index: 0, answers: {} };
 }
 function saveState(mode: Mode, state: QuizState) {
-  try { sessionStorage.setItem(QUIZZES[mode].storageKey, JSON.stringify(state)); } catch { /* ignore */ }
+  saveProgress(QUIZZES[mode].storageKey, state);
 }
 function clearState(mode: Mode) {
-  try { sessionStorage.removeItem(QUIZZES[mode].storageKey); } catch { /* ignore */ }
+  clearProgress(QUIZZES[mode].storageKey);
 }
 const isResuming = (mode: Mode) => {
   const { index } = loadState(mode);
@@ -139,7 +140,7 @@ function renderHome() {
         </div>
         <div class="mode-head">
           <h3>${name}</h3>
-          <span class="mode-meta">${quiz.order.length} statements · ~${quiz.minutes} min</span>
+          <span class="mode-meta">${resuming ? `Saved at question ${loadState(mode).index + 1} of ${quiz.order.length}` : `${quiz.order.length} statements · ~${quiz.minutes} min`}</span>
         </div>
         <p>${blurb}</p>
         <div class="mode-actions">
@@ -251,9 +252,13 @@ function renderHome() {
       <footer class="credits wrap">Game data from <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>.</footer>
     </main>`;
   app.querySelectorAll<HTMLElement>('[data-start]').forEach((b) =>
-    b.addEventListener('click', () => go(QUIZZES[b.dataset.start as Mode].route)));
+    b.addEventListener('click', () => {
+      const m = b.dataset.start as Mode;
+      if (!isResuming(m)) countEvent(`quiz-start-${m}`);
+      go(QUIZZES[m].route);
+    }));
   app.querySelectorAll<HTMLElement>('[data-restart]').forEach((b) =>
-    b.addEventListener('click', () => { const m = b.dataset.restart as Mode; clearState(m); go(QUIZZES[m].route); }));
+    b.addEventListener('click', () => { const m = b.dataset.restart as Mode; clearState(m); countEvent(`quiz-start-${m}`); go(QUIZZES[m].route); }));
   fillShowcase(app.querySelector<HTMLUListElement>('#showcase')!);
   fillExamples(app.querySelector<HTMLElement>('.examples')!);
 }
@@ -357,6 +362,7 @@ function renderQuiz(mode: Mode) {
 function finishQuiz(mode: Mode, answers: Answers) {
   const profile = scoreAnswers(QUIZZES[mode].questions, answers);
   clearState(mode);
+  countEvent(`quiz-finish-${mode}`);
   // The long quiz always carries the trait part, even if every trait was skipped, so its links are recognizable.
   const traits = mode === 'long' ? { ...profile.traits } : undefined;
   const raw = encodeScores(profile.scores, profile.unanswered, traits);
@@ -721,6 +727,7 @@ function renderInvite(rest: string) {
     </main>`;
   app.querySelectorAll<HTMLElement>('[data-start]').forEach((b) => b.addEventListener('click', () => {
     savePendingInvite(code, name);
+    if (!isResuming(b.dataset.start as Mode)) countEvent(`quiz-start-${b.dataset.start}-invite`);
     go(QUIZZES[b.dataset.start as Mode].route);
   }));
   const paste = app.querySelector<HTMLFormElement>('#vs-paste')!;
@@ -911,11 +918,13 @@ function enableCardButton(title: string, profile: PlayerProfile, matches: Match[
   if (!btn) return;
   btn.disabled = false;
   btn.removeAttribute('title');
+  btn.addEventListener('click', () => countEvent('share-card'));
   btn.addEventListener('click', () => openCardDialog(cardData(title, profile, matches), `I'm ${title} on Questline. What kind of player are you?`, location.href));
 }
 
 async function shareLink(url: string, text: string, status: HTMLElement) {
   status.textContent = '';
+  countEvent('share-link');
   try {
     if (navigator.share) {
       await navigator.share({ title: 'Questline', text, url });
@@ -1020,3 +1029,4 @@ function render() {
 installCompassTips();
 window.addEventListener('hashchange', render);
 render();
+startStats();

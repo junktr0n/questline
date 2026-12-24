@@ -1,6 +1,7 @@
 import { AXES } from './data/axes';
 import type { Match, PlayerProfile } from './scoring';
 import type { AxisId, Game } from './types';
+import { clearProgress, loadProgress, saveProgress } from './progress';
 
 /**
  * Compare with a friend. The site has no server, so everything rides in the link:
@@ -128,20 +129,18 @@ export function sharedGames(mine: Match[], theirs: Match[], n = 6): SharedPick[]
 
 const PENDING_KEY = 'questline.vs';
 
+// Kept like quiz progress (src/progress.ts), so it is still there if they close the tab mid-quiz.
 export function savePendingInvite(code: string, name: string) {
-  try { sessionStorage.setItem(PENDING_KEY, JSON.stringify({ code, name: cleanName(name) })); } catch { /* storage unavailable */ }
+  saveProgress(PENDING_KEY, { code, name: cleanName(name) });
 }
 
 export function takePendingInvite(): { code: string; name: string } | null {
   const v = peekPendingInvite();
-  try { sessionStorage.removeItem(PENDING_KEY); } catch { /* storage unavailable */ }
+  clearProgress(PENDING_KEY);
   return v;
 }
 
 export function peekPendingInvite(): { code: string; name: string } | null {
-  try {
-    const raw = sessionStorage.getItem(PENDING_KEY);
-    const v = raw ? (JSON.parse(raw) as { code?: unknown; name?: unknown }) : null;
-    return v && typeof v.code === 'string' ? { code: v.code, name: cleanName(String(v.name ?? '')) } : null;
-  } catch { return null; }
+  const v = loadProgress<{ code?: unknown; name?: unknown }>(PENDING_KEY);
+  return v && typeof v.code === 'string' ? { code: v.code, name: cleanName(String(v.name ?? '')) } : null;
 }
