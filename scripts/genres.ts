@@ -77,7 +77,10 @@ function guessNarrow({ genres, themes, modes, perspectives, keywords }: TaggedFo
   if (word(/^(metroidvania)$/)) out.add('Metroidvania');
   if (word(/^battle royale$/) || modes.includes('Battle Royale')) out.add('Battle royale & extraction');
   if (word(/^tower defense$/)) out.add('Tower defense');
-  if (theme('Horror') && (word(/^(survival|psychological) horror$/) || (has('Adventure') && !['Platform', 'Role-playing (RPG)', "Hack and slash/Beat 'em up", 'Arcade'].some(has)))) out.add('Horror');
+  // A horror theme alone isn't enough: zombie shooters and spooky detective stories mainly play as something else.
+  const scary = theme('Horror') && !['Point-and-click', 'Visual novel'].some((g) => out.has(g))
+    && (word(/^(survival|psychological) horror$/) || (has('Adventure') && !['Platform', 'Role-playing (RPG)', "Hack and slash/Beat 'em up", 'Arcade'].some(has)));
+  if (scary) out.add(modes.length && !modes.includes('Single player') ? 'Multiplayer horror' : has('Shooter') || word(/^survival horror$/) ? 'Survival horror' : 'Psychological horror');
   if (word(/^open world survival craft$/) || (theme('Survival') && word(/^crafting$/) && (theme('Sandbox') || theme('Open world')))) out.add('Survival & crafting');
 
   if (has('Role-playing (RPG)')) {
@@ -115,7 +118,7 @@ function guessNarrow({ genres, themes, modes, perspectives, keywords }: TaggedFo
     else if (word(/flight simulator|space simulation/) && theme('Warfare')) out.add('Flight & space combat');
     else if (!out.size || word(/flight simulator|vehicle simulation/)) out.add('Vehicle & job sim');
   }
-  if (has('Puzzle') && !['Puzzle platformer', 'Point-and-click', 'Horror'].some((g) => out.has(g))) out.add('Puzzle');
+  if (has('Puzzle') && !scary && !['Puzzle platformer', 'Point-and-click'].some((g) => out.has(g))) out.add('Puzzle');
   if (theme('Party') || word(/^minigame collection$/)) out.add('Party');
   if (has('Strategy') && !out.size) out.add('Turn-based strategy');
 

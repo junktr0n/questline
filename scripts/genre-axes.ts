@@ -16,6 +16,7 @@ export const GENRE_AXES: Record<string, Partial<Record<AxisId, number>>> = {
   'Rail & light-gun shooter': { pace: 5, narrative: 20, commitment: 12, freedom: 5, replay: 60 },
   // Action
   'Open-world action': { freedom: 88, commitment: 70, narrative: 65, pace: 28, art: 22 },
+  'Cinematic adventure': { narrative: 90, freedom: 32, art: 12, commitment: 50, replay: 25, social: 15, pace: 25, mood: 50, challenge: 45 },
   'Action-adventure': { narrative: 68, freedom: 48, pace: 38, commitment: 55 },
   Stealth: { pace: 62, challenge: 65, narrative: 60, social: 15 },
   'Immersive sim': { freedom: 72, narrative: 72, pace: 50, replay: 60, social: 5, mood: 72 },
@@ -25,7 +26,9 @@ export const GENRE_AXES: Record<string, Partial<Record<AxisId, number>>> = {
   'Interactive story': { narrative: 95, pace: 65, challenge: 12, commitment: 22, replay: 25, rivalry: 30, social: 10 },
   'Point-and-click': { narrative: 88, pace: 80, challenge: 45, freedom: 28, replay: 12, social: 8 },
   'Visual novel': { narrative: 97, pace: 70, art: 90, challenge: 10, freedom: 20, social: 8 },
-  Horror: { mood: 96, narrative: 65, replay: 28, freedom: 28, commitment: 32, challenge: 60, pace: 48 },
+  'Survival horror': { mood: 95, narrative: 65, replay: 32, freedom: 30, commitment: 38, challenge: 70, pace: 42, social: 10 },
+  'Psychological horror': { mood: 97, narrative: 75, replay: 20, freedom: 22, commitment: 22, challenge: 45, pace: 58, social: 6 },
+  'Multiplayer horror': { mood: 88, social: 92, narrative: 12, replay: 85, commitment: 40, pace: 35 },
   // RPGs
   'Action RPG': { narrative: 75, commitment: 82, pace: 40, setting: 80, freedom: 60 },
   'Open-world RPG': { narrative: 78, commitment: 92, freedom: 92, pace: 45, setting: 75, social: 12 },

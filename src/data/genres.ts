@@ -16,8 +16,8 @@ export interface GenreFamily {
 
 export const GENRE_FAMILIES: GenreFamily[] = [
   { name: 'Shooters', short: 'Shooters', hue: 8, genres: ['First-person shooter', 'Third-person shooter', 'Tactical shooter', 'Hero & arena shooter', 'Co-op shooter', 'Looter shooter', 'Battle royale & extraction', 'Top-down shooter', "Shoot 'em up", 'Run and gun', 'Rail & light-gun shooter'] },
-  { name: 'Action', short: 'Action', hue: 330, genres: ['Open-world action', 'Action-adventure', 'Stealth', 'Immersive sim', 'Hack and slash', "Beat 'em up"] },
-  { name: 'Story & horror', short: 'Story & horror', hue: 235, genres: ['Interactive story', 'Point-and-click', 'Visual novel', 'Horror'] },
+  { name: 'Action', short: 'Action', hue: 330, genres: ['Open-world action', 'Cinematic adventure', 'Action-adventure', 'Stealth', 'Immersive sim', 'Hack and slash', "Beat 'em up"] },
+  { name: 'Story & horror', short: 'Story & horror', hue: 235, genres: ['Interactive story', 'Point-and-click', 'Visual novel', 'Survival horror', 'Psychological horror', 'Multiplayer horror'] },
   { name: 'RPGs', short: 'RPGs', hue: 275, genres: ['Action RPG', 'Open-world RPG', 'Turn-based RPG', 'Classic PC RPG', 'Tactical RPG', 'Loot RPG', 'Monster-catching RPG', 'MMORPG', 'Soulslike', 'Roguelike'] },
   { name: 'Platformers', short: 'Platformers', hue: 95, genres: ['2D platformer', '3D platformer', 'Puzzle platformer', 'Metroidvania'] },
   { name: 'Strategy', short: 'Strategy', hue: 215, genres: ['Real-time strategy', 'Turn-based strategy', '4X & grand strategy', 'Turn-based tactics', 'Tower defense', 'MOBA', 'Card & board game'] },
