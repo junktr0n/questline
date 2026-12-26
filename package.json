@@ -16,7 +16,8 @@
     "fix-genres": "tsx scripts/fix-genres.ts",
     "build-galaxy": "tsx scripts/build-galaxy.ts",
     "apply-overrides": "tsx scripts/apply-overrides.ts",
-    "eval-personas": "tsx scripts/eval-personas.ts"
+    "eval-personas": "tsx scripts/eval-personas.ts",
+    "roadmap": "tsx scripts/roadmap-loop.ts"
   },
   "repository": {
     "type": "git",

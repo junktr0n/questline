@@ -37,6 +37,24 @@ IGDB's genres are crowd-sourced and very wide, so games get our own narrower gen
 - **Saved progress:** quiz answers and a friend's pending invite are kept in localStorage for 30 days (`src/progress.ts`), so closing the tab doesn't lose them.
 - **Visitor stats:** `src/stats.ts` counts pages and a few events with GoatCounter, at https://questline.goatcounter.com. Add `?ref=<where>` to links you post to see which ones bring people in.
 
+## Working through the roadmap
+
+[`roadmap.md`](roadmap.md) lists what to build next and [`progress.md`](progress.md) records what was done. This script works through them, starting a fresh [Claude Code](https://code.claude.com/docs/en/setup) session for each task:
+
+```bash
+npm run roadmap -- --max 1     # just the next task
+npm run roadmap                # every open task
+npm run roadmap -- --help      # all options
+```
+
+You need Git, Node, `npm install` done once, and Claude Code installed and signed in. The sessions use your Claude plan.
+
+- Each session reads both files, does the first open task, tests it and updates both files. The script then runs the type check, tests and build itself, and commits only work that passes.
+- Started from `main`, it makes a new `roadmap/...` branch. Started from another branch, it carries on there. Nothing reaches the live site until you merge. Add `--push` to send the branch to GitHub at the end.
+- Work that fails the checks goes to `git stash`, and a new session tries again. The loop stops after two failures on one task, or if Claude Code can't run (signed out, usage limit). Ctrl+C stops it too.
+- Sessions can edit files in this folder and run its npm scripts. Your own plugins, hooks and connectors are left out. They don't look at the pages in a browser, so check the design yourself before merging.
+- Full records of the sessions are in `.roadmap/`, which git ignores.
+
 ## Deploying
 
 Every push to `main` runs the tests and deploys to GitHub Pages (`.github/workflows/deploy.yml`).
