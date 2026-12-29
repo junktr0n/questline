@@ -23,6 +23,9 @@ import { clickAndClash, codeFromLink, compareHash, compatibility, inviteHash, pa
 import { ARCHETYPES, rankArchetypes } from './data/archetypes';
 import type { AnswerValue, AxisId, Game } from './types';
 import { lastResult, saveLastResult } from './lastResult';
+import { lastResultLink } from './lastResultLink';
+import { PLATFORM_FAMILIES } from './library';
+import { emptyTopNote, NO_FILTER, topGames, topNote, type TopFilter } from './topGames';
 import { installCompassTips, tipAttrs } from './compassTips';
 import { renderBrowse, renderGame, renderGenre, renderGenres, renderTypes, type PageContext } from './pages';
 import { AXIS_HUE, archHue, archIcon, archMarker, artUrl, axisRow, cmpPos, esc, gameLinkChip, pctText } from './ui';
@@ -161,6 +164,7 @@ function renderHome() {
         <p class="eyebrow"><span class="led" aria-hidden="true"></span>Player profile quiz</p>
         <h1>Find your <span class="chrome">kind of game.</span></h1>
         <p class="lead">Answer quick statements about how you like to play. Get a player title, your favorite genre and series, and the games from a library of 5,000 that fit you best.</p>
+        ${lastResultLink()}
         ${modeCards}
         <ul class="stats">
           <li><strong>${shortN} or ${longN}</strong> statements</li>
@@ -742,6 +746,46 @@ function renderInvite(rest: string) {
   });
 }
 
+/** One row of the top 20. */
+function topGameRow({ game, match }: Match, i: number): string {
+  return `
+  <li class="game">
+    <span class="rank${i < 3 ? ` medal m${i + 1}` : ''}">${i + 1}</span>
+    ${game.cover
+      ? `<img src="${esc(game.cover)}" alt="" loading="lazy" width="90" height="120">`
+      : '<div class="cover-missing" aria-hidden="true"></div>'}
+    <div class="game-info">
+      <a class="game-name" href="#/game/${esc(game.slug)}">${esc(game.name)}</a>
+      <span class="game-meta">${[game.year, game.genres.slice(0, 2).join(', ')].filter(Boolean).map((x) => esc(String(x))).join(' · ')}</span>
+      ${gameLinkChip(game)}
+    </div>
+    <span class="match">${Math.round(match)}<small>%</small></span>
+  </li>`;
+}
+
+/** The top 20 filters, kept while the page is open so a visit to a game page doesn't reset them. */
+let topFilter: TopFilter = { ...NO_FILTER };
+
+/** Fills the top 20 and refills it from the full ranking whenever a filter changes. */
+function wireTopFilters(matches: Match[]) {
+  const form = app.querySelector<HTMLFormElement>('#top-filters')!;
+  const platform = form.querySelector('select')!;
+  const series = form.querySelector('button')!;
+  const show = () => {
+    platform.value = topFilter.platform;
+    series.setAttribute('aria-pressed', String(topFilter.onePerSeries));
+    const list = topGames(matches, topFilter);
+    app.querySelector('#top-note')!.textContent = list.length ? topNote(topFilter, list.length) : emptyTopNote(topFilter);
+    app.querySelector('#games')!.innerHTML = list.map(topGameRow).join('');
+  };
+  form.addEventListener('submit', (e) => e.preventDefault());
+  platform.addEventListener('change', () => { topFilter = { ...topFilter, platform: platform.value }; show(); });
+  series.addEventListener('click', () => { topFilter = { ...topFilter, onePerSeries: !topFilter.onePerSeries }; show(); });
+  platform.disabled = false;
+  series.disabled = false;
+  show();
+}
+
 async function renderResults(rest: string) {
   setKeys(null);
   const hashAtStart = location.hash;
@@ -811,6 +855,11 @@ async function renderResults(rest: string) {
           <h2>Your top 20 games</h2>
           ${lastResult()?.code === code ? '<a class="btn" href="#/galaxy">See them in the galaxy</a>' : ''}
         </div>
+        <form class="top-filters" id="top-filters">
+          <label class="top-platform"><span>Platform</span><select name="platform" disabled><option value="">All platforms</option>${PLATFORM_FAMILIES.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></label>
+          <button class="top-toggle" type="button" name="series" aria-pressed="false" disabled>One game per series</button>
+          <p class="top-note" id="top-note" aria-live="polite"></p>
+        </form>
         <ol class="games" id="games"><li class="loading">Matching you against 5,000 games…</li></ol>
       </section>
       <section class="how">
@@ -865,21 +914,10 @@ async function renderResults(rest: string) {
     const facts = funFacts(matches, (profile as PlayerProfile & { traits?: FactTraits }).traits ?? {});
     if (facts.length) app.querySelector('#facts')!.innerHTML = facts.map(factTile).join('');
     else app.querySelector('#facts-section')!.remove();
-    app.querySelector('#games')!.innerHTML = matches.slice(0, 20).map(({ game, match }, i) => `
-      <li class="game">
-        <span class="rank${i < 3 ? ` medal m${i + 1}` : ''}">${i + 1}</span>
-        ${game.cover
-          ? `<img src="${esc(game.cover)}" alt="" loading="lazy" width="90" height="120">`
-          : '<div class="cover-missing" aria-hidden="true"></div>'}
-        <div class="game-info">
-          <a class="game-name" href="#/game/${esc(game.slug)}">${esc(game.name)}</a>
-          <span class="game-meta">${[game.year, game.genres.slice(0, 2).join(', ')].filter(Boolean).map((x) => esc(String(x))).join(' · ')}</span>
-          ${gameLinkChip(game)}
-        </div>
-        <span class="match">${Math.round(match)}<small>%</small></span>
-      </li>`).join('');
+    wireTopFilters(matches);
   } catch {
     app.querySelector('#games')!.innerHTML = '<li class="loading">Could not load the game list. Check your connection and reload.</li>';
+    app.querySelector('#top-filters')?.remove();
     app.querySelector('#favorites')!.innerHTML = '';
     app.querySelector('#facts-section')?.remove();
     app.querySelector('#vs-games')?.remove();
