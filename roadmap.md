@@ -40,7 +40,6 @@ What is left to build on Questline, in order. `npm run roadmap` starts one fresh
 
 These need a decision first, so no session picks them up.
 
-- **Your island:** a 3D island built from your 12 axes that rises as the results reveal. Needs a new 3D package and someone looking at it while it is built.
 - **Daily guess-the-game**
 - **Controller support and menu sounds**
 - **Party mode**

@@ -31,6 +31,10 @@ IGDB's genres are crowd-sourced and very wide, so games get our own narrower gen
 
 `scripts/personas.ts` holds test player types and the games each should get. `npm run eval-personas` takes the quiz as each one and prints where those games rank. After editing `scripts/overrides.json`, run `npm run apply-overrides` to update `public/games.json` without a new IGDB pull.
 
+## The results island
+
+Every result gets its own 3D island. `src/island.ts` turns the 12 scores into a plan (land, landmarks and the text for each axis) and is covered by tests; `src/islandScene.ts` draws it with three.js and is only downloaded on the results page; `src/islandStage.ts` is the page part around it. The same scores always give the same island, so changing the plan changes the islands behind links people already shared.
+
 ## Sharing and stats
 
 - **Link previews:** `index.html` has the Open Graph and X card tags, with `public/preview.png` as the picture. Full addresses come from `SITE_URL` in `vite.config.ts`, so change it there when the site moves to its own domain. `scripts/make-preview.ts` redraws the picture (instructions at the top of the file).
