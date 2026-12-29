@@ -31,6 +31,7 @@
   "homepage": "https://github.com/junktr0n/questline#readme",
   "devDependencies": {
     "@types/node": "^22.10.1",
+    "@types/three": "^0.188.0",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3",
     "umap-js": "^1.4.0",
@@ -40,6 +41,7 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "qrcode-generator": "^2.0.4"
+    "qrcode-generator": "^2.0.4",
+    "three": "^0.188.0"
   }
 }

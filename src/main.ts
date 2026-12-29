@@ -25,6 +25,7 @@ import type { AnswerValue, AxisId, Game } from './types';
 import { lastResult, saveLastResult } from './lastResult';
 import { installCompassTips, tipAttrs } from './compassTips';
 import { renderBrowse, renderGame, renderGenre, renderGenres, renderTypes, type PageContext } from './pages';
+import { islandSection, mountIslandStage } from './islandStage';
 import { AXIS_HUE, archHue, archIcon, archMarker, artUrl, axisRow, cmpPos, esc, gameLinkChip, pctText } from './ui';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -764,6 +765,7 @@ async function renderResults(rest: string) {
     <main class="results">
       ${friend ? compareSection(profile, friend) : ''}
       <p class="eyebrow"><span class="led" aria-hidden="true"></span>Your result</p>
+      ${islandSection()}
       <div class="result-grid">
         <article class="result-card">
           <header class="result-head">
@@ -824,6 +826,7 @@ async function renderResults(rest: string) {
       <footer class="credits">Game data and images from <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>.</footer>
     </main>`;
 
+  mountIslandStage(app.querySelector<HTMLElement>('#island')!, profile);
   app.querySelector('[data-act=retake]')!.addEventListener('click', () => {
     const mode: Mode = profile.traits ? 'long' : 'short'; // long-quiz links carry a trait part
     clearState(mode);
