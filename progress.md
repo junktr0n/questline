@@ -4,7 +4,7 @@ The memory between sessions. Each session starts fresh, reads this file and [roa
 
 ## Where things stand
 
-The site is live at https://junktr0n.github.io/questline/ with the quick and full quiz, results, a 3D island per result, gaming compass, compare with a friend, result card, gamer types, genres, game library and galaxy. No roadmap task has been done yet.
+The site is live at https://junktr0n.github.io/questline/ with the quick and full quiz, results, gaming compass, compare with a friend, result card, gamer types, genres, game library and galaxy. No roadmap task has been done yet.
 
 ## Good to know
 
