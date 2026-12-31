@@ -8,15 +8,15 @@ What is left to build on Questline, in order. `npm run roadmap` starts one fresh
 
 ## Tasks
 
-- [ ] **R1: Link to your last result on the home page**
+- [x] **R1: Link to your last result on the home page**
   A returning visitor has no way back to their result from the home page, although the browser already remembers it (`src/lastResult.ts`). Show their title and a link to the results page near the top of the home page.
   Done when: the link shows only if there is a saved result, opens that result, and first-time visitors see the page as it is today.
 
-- [ ] **R2: Filter your top 20 games**
+- [x] **R2: Filter your top 20 games**
   On the results page, add a platform filter and a "one game per series" switch above the top 20. The library page already has platform families in `src/library.ts`; reuse them. Filters pick from the full ranking, so the list still holds 20 games when enough fit.
   Done when: both filters work together, an empty list explains itself, the favorite genre, favorite series and fun facts don't change with the filters, and the picking logic has tests.
 
-- [ ] **R3: Match the browser tab icon to the logo**
+- [x] **R3: Match the browser tab icon to the logo**
   The top bar logo is an island map, but the tab icon in `index.html` is still the old blue orb with a plus. Draw a simple island version that is readable at 16 pixels, as inline SVG like today.
   Done when: the tab icon is an island in the logo's colors.
 
